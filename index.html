@@ -133,6 +133,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <button id="gps">◎ 定位</button></nav>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
 <section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
+<button id="previewNote" hidden style="position:fixed;top:12px;right:14px;z-index:3;font-size:12px;color:#bde9f5;background:#0a2035ea;border-radius:18px"></button>
 <button id="fold" aria-expanded="true" aria-controls="filters" title="收合篩選" aria-label="收合篩選">‹</button>
 <section id="camBox" role="dialog" aria-labelledby="camTitle" hidden>
 <header><b id="camTitle"></b><button id="camClose" aria-label="關閉路況影像">✕</button></header>
@@ -160,7 +161,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
 <p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
-<footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　門窗、路寬、植栽、車流與樓高含推估<br>
+<footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　模糊建物為載入示意 · 門窗、路寬、植栽、車流與樓高含推估<br>
 <a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>
 <script>
@@ -236,11 +237,11 @@ function canvasRenderer(){
       camera.updateMatrixWorld();
       ctx.fillStyle='#152d42';ctx.fillRect(0,0,innerWidth,innerHeight);
       for(const [z,rows] of flatRows){
-        if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
+        if(zonePoint(z).distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
         for(const feature of rows)path(...feature)
       }
       if(flowLayer.visible)for(const [z,rows] of flatRows){
-        if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
+        if(zonePoint(z).distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
         for(const feature of rows.highlights||[])path(...feature);
       }
       for(const {position:p} of markers){
@@ -830,7 +831,7 @@ function showStreets(occupied,panel){
   if(!underground&&$('streetNames').checked&&camera.position.y>24){
     const shown=new Set(),a=new T.Vector3(),b=new T.Vector3();
     const range=camera.position.distanceTo(controls.target);
-    const batches=[activeZone,...Array.from(streetLabels.keys()).filter(z=>z!==activeZone&&markers[z].position.distanceTo(controls.target)<range+1500)];
+    const batches=[activeZone,...Array.from(streetLabels.keys()).filter(z=>z!==activeZone&&zonePoint(z).distanceTo(controls.target)<range+1500)];
     for(const z of batches){
       for(const road of streetLabels.get(z)||[]){
         if(n>=12)break;
@@ -1491,8 +1492,8 @@ const workerURL=URL.createObjectURL(new Blob([
   '\n('+mapWorker.toString()+')();'
 ],{type:'text/javascript'}));
 function fetchMap(index){
-  const box=zones[index].box,point=markers[index].position;
-  const code=stops[index][4];
+  const box=zones[index].box,point=zonePoint(index);
+  const code=stops[index]?.[4]||'';
   const localMap=/^LB\d{2}$/.test(code)?new URL(code+'.gz',document.baseURI).href:null;
   const args={index,box,localMap,point:[point.x,point.z],base:'https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/map-data/'};
   return new Promise((resolve,reject)=>{
@@ -1625,6 +1626,145 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
 const picture=document.createElement('canvas');
 picture.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:none';
 document.body.append(picture);
+// Use fixed public grid cells between station catchments. Never submit GPS coordinates.
+const extraCells=new Map(),boundsCache=new Map(),reveals=new Map();
+function gridCell(lat,lon){
+  if(lat<24.67||lat>25.32||lon<121.27||lon>122.03)return -1;
+  const y=Math.floor(lat/.006),x=Math.floor(lon/.0066),key=x+','+y;
+  if(extraCells.has(key))return extraCells.get(key);
+  const box=[y*.006,x*.0066,(y+1)*.006,(x+1)*.0066].map(n=>n.toFixed(6)).join(',');
+  const i=zones.length;
+  zones.push({box,point:project([(x+.5)*.0066,(y+.5)*.006])});
+  extraCells.set(key,i);
+  return i;
+}
+function zonePoint(i){return markers[i]?.position||zones[i].point}
+function previewBounds(i){
+  if(!boundsCache.has(i)){
+    const [s,w,n,e]=zones[i].box.split(',').map(Number);
+    const a=project([w,n]),b=project([e,s]);
+    boundsCache.set(i,[a.x,a.z,b.x,b.z]);
+  }
+  return boundsCache.get(i);
+}
+function revealProgress(ms,start){
+  const t=Math.min(1,Math.max(0,(ms-start)/720));
+  return t*t*(3-2*t);
+}
+const veil=document.createElement('canvas'),vc=veil.getContext('2d');
+veil.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:blur(4px);z-index:0';
+veil.setAttribute('aria-hidden','true');
+document.body.insertBefore(veil,picture);
+let previewDirty=true,gridTimer;
+function previewChanged(){previewDirty=true;renderer.invalidate?.()}
+controls.addEventListener('change',previewChanged);
+addEventListener('resize',previewChanged);
+function readyZone(i){
+  loaded.add(i);
+  if(!reduceMotion.matches)reveals.set(i,performance.now());
+  previewChanged();
+}
+let currentGrid=-1;
+function showGridStatus(i){
+  currentGrid=i;
+  const b=$('previewNote');
+  b.hidden=i<0||loaded.has(i)||underground;
+  if(b.hidden)return;
+  const failed=cooldown.has(i)&&!pending.has(i);
+  b.disabled=!failed;
+  b.textContent=failed?'示意建物 · 圖資載入失敗，點此重試':'示意建物 · 正在載入街區';
+}
+$('previewNote').onclick=()=>{
+  if(currentGrid>=0)cooldown.delete(currentGrid);
+  gridLoad();
+};
+function gridLoad(){
+  if(underground||movement||retry||document.hidden)return;
+  const {x,z}=controls.target,lat=24.9731-z/111200,lon=121.4443+x/100950;
+  if(zoneAt(lat,lon)>=0){showGridStatus(-1);return}
+  const i=gridCell(lat,lon);
+  showGridStatus(i);
+  if(i<0||loaded.has(i)||pending.has(i)||performance.now()<cooldown.get(i))return;
+  for(const [j,stop] of downloads)if(j>=stops.length&&j!==i)stop();
+  if(pending.size>=2){gridTimer=setTimeout(gridLoad,450);return}
+  loadZone(i).finally(()=>{if(currentGrid===i)showGridStatus(i)});
+}
+// World-aligned, non-interactive silhouettes. Cut out existing coverage before compositing.
+function renderPreview(now){
+  if(!previewDirty&&!reveals.size)return;
+  previewDirty=false;
+  const w=Math.ceil(innerWidth*.5),h=Math.ceil(innerHeight*.5);
+  if(veil.width!==w||veil.height!==h){veil.width=w;veil.height=h}
+  for(const [i,t] of reveals)if(now-t>=720)reveals.delete(i);
+  if(underground||camera.position.y<22){veil.hidden=true;return}
+  const m=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
+  const {x:cx,z:cz}=controls.target;
+  // Clip ground polygons at the camera plane before perspective division.
+  function region(i){
+    const [l,t,r,b]=previewBounds(i);
+    const p=[[l,t],[r,t],[r,b],[l,b]].map(([x,z])=>[m[0]*x+m[8]*z+m[12],m[1]*x+m[9]*z+m[13],m[3]*x+m[11]*z+m[15]]);
+    const path=new Path2D();
+    for(let j=0;j<4;j++){
+      const a=p[j],d=p[(j+1)%4];
+      if(a[2]>=1)path.lineTo(w*.5*(1+a[0]/a[2]),h*.5*(1-a[1]/a[2]));
+      if((a[2]>=1)!==(d[2]>=1)){
+        const k=(1-a[2])/(d[2]-a[2]);
+        path.lineTo(w*.5*(1+a[0]+k*(d[0]-a[0])),h*.5*(1-a[1]-k*(d[1]-a[1])));
+      }
+    }
+    path.closePath();return path;
+  }
+  const masks=[];
+  for(const i of loaded){
+    const path=region(i),u=reveals.has(i)?revealProgress(now,reveals.get(i)):1;
+    if(u===1&&[[0,0],[w,0],[w,h],[0,h]].every(([x,y])=>vc.isPointInPath(path,x,y))){
+      veil.hidden=true;return;
+    }
+    masks.push({path,u});
+  }
+  veil.hidden=false;
+  vc.clearRect(0,0,w,h);
+  if(reveals.size){
+    vc.fillStyle=flatOnly?'#152d42':'#0d2031';
+    for(const {path,u} of masks)if(u<1){vc.globalAlpha=1-u;vc.fill(path)}
+    vc.globalAlpha=1;
+  }
+  const span=camera.position.distanceTo(controls.target);
+  const step=36*Math.max(1,2**Math.floor(Math.log2(span/900)));
+  const radius=Math.min(43,Math.ceil(span*1.55*Math.max(1,w/h)/step)+2);
+  const bx=Math.floor(cx/step),bz=Math.floor(cz/step);
+  const shades=['#334f67','#41647a','#536e83','#425c72'];
+  function shape(x,z,a,b,dy,color){
+    vc.beginPath();
+    for(let i=0;i<4;i++){
+      const X=x+(i===1||i===2?a:0),Z=z+(i>=2?b:0);
+      const q=m[3]*X+m[11]*Z+m[15];if(q<1)return;
+      vc.lineTo(w*.5*(1+(m[0]*X+m[8]*Z+m[12])/q),h*.5*(1-(m[1]*X+m[9]*Z+m[13])/q)-dy);
+    }
+    vc.closePath();vc.fillStyle=color;vc.fill();
+  }
+  for(let i=bx-radius;i<=bx+radius;i++)for(let j=bz-radius;j<=bz+radius;j++){
+    let seed=Math.imul(i,73856093)^Math.imul(j,19349663);
+    seed=Math.imul(seed^(seed>>>16),0x45d9f3b)>>>0;
+    if(seed%7===0||i%6===0||j%7===0)continue;
+    const x=i*step,z=j*step,q=m[3]*x+m[11]*z+m[15];
+    if(q<5||Math.abs(m[0]*x+m[8]*z+m[12])>q+step*4||Math.abs(m[1]*x+m[9]*z+m[13])>q+step*4)continue;
+    const a=step*(.44+(seed%30)/100),b=step*(.41+((seed>>8)&31)/100);
+    const shift=Math.min(30,h*step/q*(.12+(seed%11)*.03));
+    shape(x,z,a,b,0,'#243f55');
+    shape(x,z,a,b,shift,shades[(seed>>>12)%4]);
+  }
+  // Mix a low-resolution copy of the new street scene into the preview, then expose sharp detail.
+  for(const {path,u} of masks)if(u<1){
+    vc.save();vc.clip(path);vc.globalAlpha=Math.sin(Math.PI*u)*.88;
+    vc.drawImage(canvas,0,0,w,h);vc.restore();
+  }
+  vc.save();vc.globalCompositeOperation='destination-out';
+  for(const {path,u} of masks){vc.globalAlpha=u;vc.fill(path)}
+  vc.restore();
+  if(reveals.size)renderer.invalidate?.();
+}
+
 function dissolve(){
   if(reduceMotion.matches||!loaded.size||!picture.animate)return;
   if(fade)fade.cancel();
@@ -1660,15 +1800,18 @@ async function travel(z,x,y,d){
   cancelTravel();
   const key=journey;
   if(z<0){fly(x,y,d);return}
+  showGridStatus(-1);
   stopUnused(z);
   activeZone=z;
   retry=()=>travel(z,x,y,d);
+  const previewJump=loaded.size>0&&!loaded.has(z)&&stops[z][4]!=='R03';
   if(!loaded.size&&!pending.size)focusAt(x,y,d);
-  const travelStart=performance.now();
+  else if(previewJump)fly(x,y,d);
   await loadZone(z);
   if(key!==journey)return;
-  if(!loaded.has(z)){focusAt(x,y,d);return}
   retry=null;
+  if(!loaded.has(z)){focusAt(x,y,d);return}
+  if(previewJump)return;
   if(stops[z][4]==='R03'&&d===405&&!flatOnly&&!underground){
     if(controls.target.distanceTo(project(towerCenter))>1300){dissolve();focusAt(x,y,620)}
     landmarkView();
@@ -1704,7 +1847,7 @@ async function loadZone(z){
     try{
       const began=performance.now();
       const {rows,areas,signals,cells,source}=await fetchMap(z);
-      const is101=stops[z][4]==='R03';
+      const is101=stops[z]?.[4]==='R03';
       const found101=rows.filter(([h,p,t])=>h&&taipei101Row(t,p));
       if(is101&&!found101.length){
         const pts=[[121.5638833, 25.0345473], [121.5638708, 25.0340092], [121.563864, 25.0337137], [121.5638634, 25.0336843], [121.5638626, 25.0336503], [121.5638583, 25.0334672], [121.5639777, 25.0334649], [121.5639772, 25.0334429], [121.5639763, 25.0334021], [121.5640471, 25.0334008], [121.5641188, 25.0333994], [121.5641197, 25.0334403], [121.5641202, 25.0334622], [121.5642445, 25.0334599], [121.5642464, 25.0335443], [121.5644871, 25.0335397], [121.5644836, 25.0333845], [121.5647106, 25.0333802], [121.5647111, 25.0333992], [121.5647455, 25.0333986], [121.5647448, 25.033372], [121.5647445, 25.0333585], [121.5647428, 25.0332826], [121.5648023, 25.0332814], [121.5648611, 25.0332803], [121.5648629, 25.0333563], [121.5648632, 25.0333697], [121.5648638, 25.0333963], [121.5648975, 25.0333957], [121.5648971, 25.0333767], [121.5651216, 25.0333724], [121.565127, 25.0336073], [121.5651453, 25.033607], [121.565233, 25.0336053], [121.5652343, 25.0336604], [121.5652356, 25.0337159], [121.5651478, 25.0337176], [121.5651296, 25.0337179], [121.565135, 25.0339524], [121.5649646, 25.0339556], [121.5649697, 25.0341766], [121.565062, 25.0341748], [121.5650644, 25.0342826], [121.5650793, 25.0342823], [121.5651312, 25.0342813], [121.5651328, 25.0343512], [121.5651344, 25.0344193], [121.5650824, 25.0344203], [121.5650676, 25.0344206], [121.5650701, 25.0345247], [121.5648657, 25.0345286], [121.5648295, 25.0345293], [121.5647949, 25.03453], [121.5645936, 25.0345338], [121.5645919, 25.0345528], [121.5645903, 25.0345718], [121.5645891, 25.034586], [121.5645952, 25.0346057], [121.5645646, 25.0346063], [121.5644768, 25.0346079], [121.5643891, 25.0346096], [121.5643551, 25.0346102], [121.5643602, 25.0345903], [121.5643584, 25.0345762], [121.5643559, 25.0345574], [121.5643534, 25.0345384], [121.5641556, 25.0345421], [121.5641195, 25.0345428], [121.5640831, 25.0345435], [121.5638833, 25.0345473]];
@@ -1739,7 +1882,7 @@ async function loadZone(z){
           }
         }
         for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
-        flatRows.set(z,features);loaded.add(z);renderer.invalidate();
+        flatRows.set(z,features);readyZone(z);renderer.invalidate();
         setSource(z,'2D · '+source);arrange();return;
       }
       progressZone(z,'準備街廓',45);
@@ -1776,7 +1919,7 @@ async function loadZone(z){
           start=performance.now();
         }
       }
-      if(!movement&&z!==activeZone&&!retry)dissolve();
+
       progressZone(z,'整合植栽',91);
       scene.add(blocks);
       const patches=areas.filter(a=>!drawn.has(a.key));
@@ -1785,7 +1928,7 @@ async function loadZone(z){
       plant(patches);
       flushMap();finishFacades();
       labels.sort((a,b)=>b.priority-a.priority);
-      loaded.add(z);if(z<23)loadShops(z);else{shopZones.set(z,localSigns(z).length);refreshShopCount()}
+      readyZone(z);if(z<23)loadShops(z);else{shopZones.set(z,localSigns(z).length);refreshShopCount()}
       if(z===activeZone)refreshRoads(z);
       const seconds=((performance.now()-began)/1000).toFixed(2);
       statsByZone.set(z,source+' · '+seconds+' 秒'+(cells?' · '+cells+' 格':''));
@@ -1805,7 +1948,7 @@ async function loadZone(z){
 }
 // Exact device coordinates stay in this page. Fetch only the existing fixed zone boxes.
 function zoneAt(lat,lon){
-  const candidates=zones.map(({box},i)=>{
+  const candidates=zones.slice(0,stops.length).map(({box},i)=>{
     const [s,w,n,e]=box.split(',').map(Number);
     return lat>=s&&lat<=n&&lon>=w&&lon<=e?Math.hypot((stops[i][1]-lon)*.91,stops[i][2]-lat):Infinity;
   });
@@ -1922,6 +2065,7 @@ function approach(){
 }
 controls.addEventListener('change',()=>{
   approach();
+  clearTimeout(gridTimer);gridTimer=setTimeout(gridLoad,300);
   clearTimeout(panTimer);
   panTimer=setTimeout(()=>{
     if(movement||retry)return;
@@ -1929,7 +2073,7 @@ controls.addEventListener('change',()=>{
     const {x,z}=controls.target;
     const lat=24.9731-z/111200,lon=121.4443+x/100950;
     const i=zoneAt(lat,lon);
-    if(i>=0&&i!==activeZone){
+    if(i>=0&&(i!==activeZone||(!loaded.has(i)&&!pending.has(i)&&!(performance.now()<cooldown.get(i))))){
       stopUnused(i);activeZone=i;loadZone(i);
       for(const b of $('route').children)b.setAttribute('aria-pressed','false');
     }
@@ -1971,6 +2115,7 @@ renderer.setAnimationLoop(ms=>{
   }
   for(const mesh of cars.children)mesh.instanceMatrix.needsUpdate=true;
   renderer.render(underground?lower:scene,camera);
+  renderPreview(ms);
 });
 // Official NTPC registration addresses matched to TWD97 address points; no resident data.
 const communities=[["和毅明金","明德路2段6號",121.452398,24.980361],["國泰富貴世家G棟","學士路31號",121.45302,24.982262],["新官邸","興城路6號",121.442735,24.973521],["國泰富貴世家F棟","學士路35號",121.452847,24.982099],["本市好旺來吉利","裕生路21巷6弄2號",121.448724,24.987025],["喜來登","學成路52號",121.45243,24.987773],["孔雀王朝第二期","明德路2段155號",121.448246,24.982892],["長風新城","順風路25號",121.440531,24.976733],["泰隆新貴族","學府路1段68巷15號",121.45637,24.98879],["台北首都","興城路65號",121.440504,24.970758],["泰隆麗都","學府路1段70號",121.456708,24.98832],["金雞報喜","學士路33巷11號",121.453446,24.981858],["帝國園林B區","福祥街79巷7號",121.440792,24.980706],["台北駙馬","福祥街11號",121.440372,24.979436],["中正龍門","金城路2段242巷3號",121.457262,24.982926],["價值連城","學府路1段99巷3號",121.456375,24.987739],["香格里拉二期","學府路1段115巷36號",121.456287,24.986288],["泰隆新象","學府路1段164巷1號",121.453935,24.986788],["孔雀王朝七樓","明德路2段167巷2號",121.44772,24.982961],["員林新城","員林街14號",121.443176,24.977764],["香格里拉","學府路1段115巷9號",121.456321,24.987258],["黃金國公寓","中央路3段118號",121.435147,24.966264],["廣福新都","學府路1段99巷8號",121.456657,24.986986],["海山學府","明德路2段121號",121.449883,24.981906],["世家大英雄","裕民路214巷30號",121.452266,24.983511],["富貴世家H區","學士路49號",121.452558,24.981833],["金站社區","明德路2段197號",121.446945,24.983378],["五號公園","金城路1段129巷2號",121.444704,24.974131],["京華大地B區","學成路94巷11號",121.450783,24.989453],["大賺界","裕民路76號",121.449789,24.987274],["田納西","學享街66號",121.452497,24.986143],["美麗宏國B區","學府路1段126巷27號",121.4534,24.987885],["快樂成家","學府路1段98巷1號",121.455971,24.988063],["康莊大道","裕民路233巷5號",121.454753,24.983451],["台北天廈","學士路26號",121.452967,24.982495],["滿庭居","慶利街7巷6號",121.439477,24.973267],["泰隆市","學士路12巷2號",121.453646,24.98312],["甲天下","員林街12巷8號",121.442944,24.977127],["帝國園林A區","福祥街24號",121.441102,24.980316],["北京","裕民路92巷5弄11號",121.45063,24.986464],["向陽華城","中華路2段182號",121.437311,24.971632],["蟠龍大地","明德路2段119巷6號",121.450204,24.981487],["金雞報喜二期","學士路33巷2號",121.453234,24.981819],["新東京新宿特區","學成路108巷11號",121.450136,24.98972],["美麗宏國廣福社區","學府路1段126巷11號",121.454215,24.987592],["大別莊公寓","明德路2段215巷1號",121.446172,24.983541],["捷運學府","明德路2段145號",121.448555,24.982788],["新紐約","金城路2段212號",121.455722,24.982236],["埤林學成","學成路22巷1弄3號",121.453076,24.987246],["陽光大地社區","金城路1段47號",121.441053,24.969788],["歐洲村公寓","中央路2段270巷22號",121.440672,24.975129],["皇家宮廷","中華路2段172號",121.43726,24.972052],["新東京銀座特區","學成路100號",121.450157,24.989145],["宏福新象華園","裕民路92巷27弄1號",121.449427,24.985837],["藝載金城","金城路1段32號",121.441586,24.969673],["城龍歡騰","裕民路79號",121.449888,24.987465],["亞特蘭大","裕民路259巷2號",121.455044,24.982749],["榮譽市民","學府路1段98巷4號",121.456105,24.988112],["軍翰大帝","明德路2段179號",121.447353,24.982976],["甜蜜家園","學享街77-1號",121.4526,24.986305],["合豐帝國銀座","中央路2段191號",121.442127,24.975519],["良辰吉市","中華路1段23號",121.446629,24.98907],["上泰廣福天下","學府路1段102號",121.45591,24.987905],["泰隆新都第二期","裕民路224號",121.453589,24.983996],["好旺來","裕民路114巷3號",121.450786,24.986142],["京華大地K區","學成路76巷2號",121.451445,24.988438],["聯邦大金城","裕民路69號",121.449556,24.987665],["青亞社區","中央路1段262巷24號",121.443028,24.984307],["春天","明德路2段68號",121.447753,24.983323],["中華新城(乙)","中華路2段91號",121.439687,24.977942],["好彩頭工商","中央路3段42號",121.437295,24.967976],["金太陽","中央路3段84號",121.436175,24.967102],["台北熱帶社區","慶安街62號",121.440851,24.973101],["中華新城甲基地","中華路2段89巷1弄1號",121.439757,24.978212],["學享","學享街51號",121.451897,24.987095],["上品屋","中央路1段212號",121.444953,24.985564],["大地龍騰","千歲路20號",121.441388,24.969075],["站前尊龍","中央路3段108號",121.435373,24.966445],["一路發公寓","忠義路49號",121.440569,24.969141],["百吉公寓","中央路2段316巷2號",121.440143,24.973131],["興福","中央路2段213巷2號",121.441252,24.973915],["吉祥如意","中央路3段76巷49弄6號",121.435091,24.969559],["土城最愛","中正路27號",121.443484,24.975599],["永寧大樓公寓大廈","中央路3段91號",121.437627,24.967644],["永安華廈公寓大廈","裕民路92巷25弄5號",121.449797,24.985886],["天京大廈","明德路2段62號",121.448414,24.98312],["本市軍翰二期","明德路2段179-4號",121.446979,24.983022],["海山贊公寓大廈","明德路2段77-3號",121.451044,24.981054],["新天地大廈","中央路1段260-2號",121.444016,24.984085],["中央天下","中央路3段32號",121.438488,24.969139],["僑福花園廣場社區","學成路70巷7號",121.451911,24.988522],["新學府捷運社區","學府路2段75號",121.448834,24.981189],["淳富新苑","學士路24巷10號",121.452557,24.983222],["淳富新苑A區","學士路24巷9-1號",121.452349,24.98285],["百合","中央路1段211巷11號",121.446207,24.98649],["皇翔快樂花園","學府路2段33號",121.449967,24.981252],["劉榮泰","中央路1段255號",121.445187,24.985542],["百福園","裕民路159號",121.452417,24.985819],["至親","和平路51號",121.443708,24.971987],["國泰人壽土城大樓","金城路2段211號",121.454531,24.982024],["康翔明德透天別墅","明德路2段99巷15號",121.450491,24.980998],["學士雅築","學士路58號",121.451304,24.980935],["金城閣社區","學享街58號",121.452206,24.986446],["永寧科技園區矽谷區","忠承路32號",121.438479,24.965325],["京采大廈","中央路1段292巷9號",121.442811,24.982577],["中央世家公寓大廈","中央路3段71-1號",121.438774,24.969192],["海山品園爵品區","中央路1段250巷19號",121.443412,24.984863],["海山品園尊品區","中央路1段250巷11號",121.443718,24.984666],["昱揚華秀大廈","中華路1段199-1號",121.443421,24.985114],["海山樂高","裕生路71號",121.447152,24.984611],["臻品","慶樂街21號",121.439257,24.972675],["皇勝新城社區","中央路1段318巷12-2號",121.442183,24.982188],["一品名門","中央路3段61巷1-1號",121.439419,24.96948],["福滿樓大樓","中正路20巷23號",121.443252,24.974617],["永昌大樓","學府路2段228號",121.445016,24.976853],["綠庭社區","裕民路92巷21弄14號",121.450394,24.986124],["啟銘宅","中央路1段75號",121.447624,24.989498],["名人富裔","中正路69號",121.444689,24.975742],["埤林花園社區","學府路1段154號",121.45444,24.98693],["帝寶","員林街8號",121.442795,24.977949],["盛翊大樓","城林路6巷37號",121.437398,24.976998],["宏國精品戶","學府路1段120巷15號",121.454942,24.988215],["福滿門大樓","中正路20巷23號",121.443252,24.974617],["大豐企業總部","中華路2段207號",121.437985,24.973535],["中華新城丙基地公寓大廈管理委員","中華路2段99巷8號",121.439738,24.977302],["永樂社區","裕民路92巷25弄2號",121.449537,24.985931],["福田雅居","中央路2段149巷38號",121.443694,24.976468],["高亨","中華路1段152號",121.442407,24.984761],["崴方","城林路6巷55號",121.437285,24.977541],["金時代廣場","和平路2-2號",121.442503,24.974753],["捷運築光","和平路46-2號",121.443,24.970479],["如意中華","中華路1段56巷27號",121.444346,24.989603],["富麗中華","中華路1段56巷27號",121.444346,24.989603],["百合管委會","中央路1段211巷11號",121.446207,24.98649],["馥御雅居管理委員會(小區)社區","中正路67巷35號",121.443923,24.976664],["馥御雅居公寓大廈(大區)社區","中正路67巷33號",121.443834,24.976589],["景和","興城路49巷2號",121.440958,24.9711],["高峰大樓大廈","中華路1段36號",121.446009,24.989944],["巨勳雲集","光明街50號",121.442165,24.973312],["華固新綠洲","學成路101號",121.450017,24.988859],["捷運棧","學享街41-1號",121.451864,24.987433],["馥華城心","學府路2段238號",121.445103,24.976097],["青沄","清水路111號",121.457282,24.981784],["囍都","中華路2段255號",121.437708,24.971642],["利舟荷悅大廈","中央路1段31號",121.44864,24.990623],["丞林華廈社區","學府路2段67號",121.448996,24.980686],["碧瑤金站","慶祥街19號",121.436732,24.974131],["國泰金城","學士路33巷2-1號",121.453081,24.98169],["心上城社區","千歲路6號",121.439994,24.970252],["高桿","學士路180號",121.449405,24.97917],["學享及第","學享街69號",121.452413,24.987037],["和平莊園","和平路105號",121.451222,24.968512],["湛然龍邸","慶安街16號",121.441799,24.973651],["馥華城安","學士路392號",121.44662,24.977476],["長城","龍山二街87號",121.449506,24.97991],["大同莊園社區","莊園街11號",121.444936,24.98249],["土城日月光商場","學府路2段210號",121.445127,24.978765],["土城日月光住宅","中央路2段21巷128號",121.445152,24.979227],["金城舞四季花園社區","金城路2段130號",121.454433,24.980995],["新樸文匯一期","學府路2段235號",121.445322,24.978187],["文心奕奕","龍山一街21號",121.447393,24.977026],["昌興桐樂社區","學海街388號",121.445447,24.977871],["學學樂","學成路70巷13號",121.452111,24.988784],["悠樂市公寓大廈管理委會","青福街68號",121.457993,24.97948],["長群享享日荷","裕華街18號",121.446469,24.990076],["金城欣綻社區","學士路81號",121.452258,24.981252],["四季平安社區","青隆街200號",121.457279,24.979907],["長群享享群青","裕華街17號",121.445934,24.990565],["土城風華","中央路2段290號",121.440388,24.973741],["新大興社區","中正路151巷37號",121.447062,24.976727],["國泰上城","學士路419號",121.445902,24.976538],["狀元學府","學府路1段120巷6號",121.455232,24.987952],["裕生大樓","中央路2段71號",121.442451,24.97864],["MLB","中正路151巷21號",121.446737,24.976291],["璞真仰睦社區","學士路250號",121.448806,24.978809],["新海城社區","學海街281號",121.446225,24.977701],["玉景苑大樓","裕生路83號",121.44694,24.984123],["青玉","學海街1號",121.450237,24.980977],["馥華城峰","學士路86號",121.450806,24.980458],["皇翔PARK","中華路1段221號",121.442384,24.983693],["新樸文匯二期","學府路2段177號",121.446921,24.979206],["富耀中央公寓大廈","中央路1段282號",121.443453,24.982684],["光明","中央路2段21巷11號",121.444143,24.980026],["御光社區","學海街316號",121.44633,24.978219],["金城匯","青和街508號",121.457786,24.980012],["弘暉大苑大廈","學府路2段267號",121.445155,24.977219],["弘暉大悅大廈","學海街297號",121.445736,24.977656],["弘暉大境大廈","學士路355號",121.447286,24.97726],["晨捷文化大樓","承天路31號",121.437097,24.965265],["綠見竺社區","學士路286號",121.447925,24.978033],["國泰土城第二大樓","金城路2段209號",121.454383,24.981893],["有富藏玉","金城路1段251號",121.446198,24.975382],["國鼎大樓","中央路3段87號",121.437841,24.967806],["翰林雅築","千歲路3巷13號",121.441005,24.970485],["樂沐社區","學海街162號",121.448169,24.979327],["富世康大廈","學府路2段171號",121.447191,24.979375],["永豐印刷大樓","中央路1段365巷7號",121.444281,24.980743],["甜蜜派對","明德路2段92號",121.445906,24.983993],["大同莊園Ⅱ社區","莊園街100號",121.445699,24.981964],["馥華城真社區","清水路31號",121.454719,24.980518],["金城舞都心花園社區","學士路177號",121.450713,24.979923],["原福學士","員福街2號",121.442061,24.978478],["閤豐君品","中正路123號",121.446096,24.976279],["學府99華廈","學府路1段99巷13號",121.456561,24.987394],["東瑩吉光社區","學府路2段351號",121.445427,24.975617],["宏璟青雲社區","青和街186號",121.457834,24.97643],["智富時代社區","新洲路88號",121.437437,24.977766],["家泰明心","明德路2段47號",121.451868,24.980518],["草本精靈大廈","中華路1段176號",121.440986,24.982524],["台北首都H棟","興城路75號",121.440106,24.970727],["金城ONE社區","光明街26號",121.441964,24.973954],["皇翔芊翠社區","青仁路352號",121.454567,24.980436],["勤樸丰硯社區","明德路2段18號",121.451961,24.980784],["員福18","中央路2段50巷18號",121.441472,24.980066],["愛儷園大樓","學享街24號",121.45152,24.987201],["旺德福家承苑","學海街252號",121.447097,24.97864],["喜相逢","中央路1段245號",121.445401,24.985896],["悅峰WE時代社區","青仁路150號",121.457561,24.978725],["永樂大樓","慶樂街12巷6號",121.438896,24.97376],["綠意順光天下","金城路1段12號",121.439994,24.968947],["羅馬福祥","福祥街12號",121.440842,24.979706],["聯邦商業銀行股份有限公司金城","金城路2段25號",121.450692,24.978738],["皇翔芊樾","學海街218號",121.447539,24.979017],["馥都A＋社區","學府路2段260號",121.445024,24.975213],["有富璞玉社區","學士路61巷58號",121.452994,24.980771],["勝輝RICH","金城路1段26號",121.441323,24.969486],["新潤青樺社區","金城路2段7號",121.450302,24.978375],["世界花園社區","莊園街218號",121.447024,24.981304],["美麗人生大樓","中正路151巷29號",121.446957,24.976438],["悅峰I HOME","青福街121號",121.457123,24.979368],["板橋芳鄰","中央路1段269-3號",121.444918,24.985114],["有富彩玉","學海街195號",121.447721,24.978462],["中央金城","中央路2段278巷10號",121.440031,24.974959],["台信心晴天","青和街51號",121.457642,24.973744],["寶磊鼎大樓","千歲路27號",121.4421,24.968747],["有富藍玉","學府路2段183號",121.446767,24.979119],["佶田好好社區","學享街43號",121.451763,24.987255]];
@@ -2233,7 +2378,7 @@ function refreshRoads(z){
 }
 function setDepth(value){
   if(value===underground)return;
-  dissolve();clearInfo();picked=null;underground=value;updateSigns();
+  dissolve();clearInfo();picked=null;underground=value;showGridStatus(-1);if(!value)gridLoad();previewChanged();updateSigns();
   document.body.classList.toggle('below',value);
   $('depthNote').hidden=!value;
   $('footprints').disabled=value;
