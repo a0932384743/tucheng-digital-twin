@@ -17,14 +17,18 @@ b{display:block;color:#69efd2;font:600 24px monospace;margin-top:4px}
 aside{max-height:75vh;overflow:auto;box-shadow:0 14px 55px #0004;backdrop-filter:blur(12px)}
 #list button{border:0;border-left:2px solid #52dcbc}
 @media(max-width:600px){aside{max-height:48vh}}
+#greenbar{display:flex;gap:6px;margin-top:10px}
+#greenbar select{min-width:0;flex:1;background:#122f36;color:#cafcec;border:1px solid #326056;border-radius:8px}
+#greenbar button[aria-pressed=true]{background:#175442;color:#b9ffdb}
 </style>
 <aside><small>NEW TAIPEI　/　MOBILITY</small><h1>土城・移動觀測</h1>
 <p id="source">載入圖資中，請確認網路與 WebGL</p>
 <button id="day">日景</button> <button id="reset">回到土城站</button> <button id="traffic">模擬車流 ON</button>
+<div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
 <p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
-<footer>拖曳旋轉 · 右鍵平移 · 滾輪縮放　車流與樓高為示意<br>
+<footer>拖曳旋轉 · 右鍵平移 · 滾輪縮放　樹木、車流與樓高為示意<br>
 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a></footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -62,12 +66,71 @@ scene.add(sun);
 const project=([lon,lat])=>new T.Vector3((lon-121.4443)*100950,1,(24.9731-lat)*111200);
 const buildings=new T.MeshStandardMaterial({color:0x395979});
 const asphalt=new T.LineBasicMaterial({color:0x5192ae});
+const greenLayer=new T.Group();
+scene.add(greenLayer);
+const greenMats=[0x41ae77,0x76ad63,0x217c63].map(color=>new T.MeshBasicMaterial({color,side:T.DoubleSide}));
+$('green').onclick=()=>{
+  const on=greenLayer.visible=!greenLayer.visible;
+  $('green').textContent='綠地 '+(on?'ON':'OFF');
+  $('green').setAttribute('aria-pressed',String(on));
+};
+function plant(areas){
+  const picker=$('parks'), targets=[], trees=[];
+  let seed=1701;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(const {kind,name,points} of areas){
+    const ring=points.slice(0,-1).map(project).map(v=>new T.Vector2(v.x,-v.z));
+    const geo=new T.ShapeGeometry(new T.Shape(ring));
+    geo.computeBoundingBox();
+    const {min,max}=geo.boundingBox;
+    const patch=new T.Mesh(geo,greenMats[kind]);
+    patch.rotation.x=-Math.PI/2;
+    patch.position.y=.25+kind*.15;
+    greenLayer.add(patch);
+    const w=max.x-min.x,h=max.y-min.y;
+    if(name && kind===0) targets.push({name,x:min.x+w/2,z:-min.y-h/2,d:Math.max(140,Math.max(w,h)*1.45)});
+    // Sample canopy positions inside the triangulated footprint.
+    if(kind===1) continue;
+    const pos=geo.attributes.position,ix=geo.index;
+    for(let i=0;i<ix.count && trees.length<4000;i+=3){
+      const [a,b,c]=[0,1,2].map(k=>new T.Vector2().fromBufferAttribute(pos,ix.getX(i+k)));
+      const area=Math.abs(b.clone().sub(a).cross(c.clone().sub(a)))/2;
+      const n=Math.floor(area/(kind===2?105:290)+random());
+      for(let j=0;j<n && trees.length<4000;j++){
+        const u=Math.sqrt(random()),v=random();
+        const q=a.clone().multiplyScalar(1-u).addScaledVector(b,u*(1-v)).addScaledVector(c,u*v);
+        trees.push([q.x,-q.y,2+random()*2.6]);
+      }
+    }
+  }
+  if(trees.length){
+    const canopy=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial(),trees.length);
+    const m=new T.Matrix4();
+    trees.forEach(([x,z,r],i)=>{
+      canopy.setMatrixAt(i,m.makeScale(r,1.35*r,r).setPosition(x,r*1.35+.6,z));
+      canopy.setColorAt(i,new T.Color([0x237953,0x55af63,0x33895d][i%3]));
+    });
+    greenLayer.add(canopy);
+  }
+  picker.replaceChildren(new Option('綠地 '+areas.length+' 處 · 選擇公園',''));
+  targets.sort((a,b)=>a.name.localeCompare(b.name,'zh-TW'));
+  targets.forEach(({name},i)=>picker.add(new Option(name,String(i))));
+  picker.disabled=!targets.length;
+  picker.onchange=()=>{
+    if(!picker.value)return;
+    const {x,z,d}=targets[Number(picker.value)];
+    if(!greenLayer.visible)$('green').click();
+    focusAt(x,z,d);
+    picker.value='';
+  };
+}
 let daytime=false;
 $('day').onclick=()=>{
   daytime=!daytime;
   scene.background.set(daytime?0xd4e6ef:0x081526);
   buildings.color.set(daytime?0x9badbd:0x395979);
   asphalt.color.set(daytime?0x376987:0x5192ae);
+  (daytime?[0x7ace82,0xacdb80,0x499b6a]:[0x41ae77,0x76ad63,0x217c63]).forEach((c,i)=>greenMats[i].color.set(c));
   sun.intensity=daytime?3:2;
   $('day').textContent=daytime?'夜景':'日景';
 };
@@ -100,17 +163,24 @@ async function data(url,timeout=16000){
 }
 async function streets(){
   const box='24.965,121.435,24.982,121.455';
-  const query='[out:json][timeout:20];(way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+'););out geom;';
+  const query='[out:json][timeout:20];(way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
   const {elements}=await data('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query),25000);
-  const rows=[];
+  const rows=[],areas=[];
   for(const {tags,geometry:g} of elements){
     if(!g || g.length<2) continue;
+    if(!tags.building && !tags.highway){
+      if(g.length>=4 && g[0].lat===g.at(-1).lat && g[0].lon===g.at(-1).lon){
+        const kind=tags.leisure||tags.landuse==='recreation_ground'?0:tags.natural==='wood'||tags.landuse==='forest'?2:1;
+        areas.push({kind,name:tags['name:zh']||tags.name,points:g.map(pt=>[pt.lon,pt.lat])});
+      }
+      continue;
+    }
     const h=tags.building?Math.min(200,Math.max(3,(Number(tags['building:levels'])||5)*3)):0;
     if(h && (g.length<4 || g[0].lat!==g.at(-1).lat || g[0].lon!==g.at(-1).lon))continue;
     rows.push([h,g.map(pt=>[pt.lon,pt.lat])]);
   }
   if(!rows.some(([h])=>!h))throw Error('No streets');
-  return rows;
+  return {rows,areas};
 }
 async function stations(){
   const url='https://data.ntpc.gov.tw/api/datasets/010E5B15-3823-4B20-B401-B1CF000550C5/json';
@@ -129,9 +199,10 @@ async function stations(){
   return [...result.values()];
 }
 async function city(){
-  let rows;
-  try{rows=await streets()}
+  let rows,areas;
+  try{({rows,areas}=await streets())}
   catch{
+    $('parks').replaceChildren(new Option('綠地圖資無法取得'));
     $('source').textContent='示意街區 · OSM 無法取得';
     for(let i=-900;i<=900;i+=100){
       const v=(x,z)=>new T.Vector3(x,1,z);
@@ -143,6 +214,7 @@ async function city(){
     cars.material.color.set(0xffbe60);
     return;
   }
+  plant(areas);
   for(const [h,pts] of rows) draw(h,pts.map(project));
   $('source').textContent='OSM 街區 · 土城站周邊約 2 km';
 }
