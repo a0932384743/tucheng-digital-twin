@@ -110,6 +110,19 @@ body.below #signalMap,body.below #signalAlert{display:none}
 #depthNote{position:fixed;bottom:225px;right:14px;background:#092642ed;color:#96f9de;border:1px solid #377274;border-radius:10px;padding:8px;font-size:12px;z-index:5;pointer-events:none}
 @media(max-width:700px){footer{max-width:calc(100vw - 176px);max-height:19vh;overflow:auto;font-size:10px}aside{max-height:min(42dvh,calc(100dvh - 295px))}#pad{right:8px}#depthNote{right:8px}}
 @media(max-height:530px){#pad{grid-template-columns:repeat(3,34px);bottom:6px}#pad button{height:32px}#depthNote{bottom:168px}aside{max-width:calc(100vw - 156px);max-height:63vh}}
+#fold{position:fixed;top:24px;left:278px;z-index:9;width:42px;height:38px;padding:0;background:#13344d;border:1px solid #45829a;font-size:19px;color:#89f4df}
+#fold[aria-expanded=false]{left:16px;width:auto;padding:0 14px;font-size:14px}
+#shortFlow{position:fixed;left:16px;top:69px;z-index:5;padding:7px 10px;background:#081c30ee;border-radius:8px;pointer-events:none;font-size:13px}
+#filters{padding-top:21px}
+#filters>small:first-child{font-size:10px}
+#trafficCard{margin:9px 0 10px;background:#102841;padding:10px 12px;border-radius:10px;border:1px solid #294961}
+#trafficCard p{font-size:12px;line-height:1.55;white-space:pre-line;margin:5px 0;color:#d6e9f5}
+#trafficCard small,#buildingStats{font-size:11px;color:#a9bfd1;line-height:1.5}
+.trafficState{font-size:16px;font-weight:700;color:#c1d2e4}
+.trafficState.free{color:#6ceace}.trafficState.slow{color:#ffd06f}.trafficState.jam{color:#ff8789}
+#names .streetName{pointer-events:none;letter-spacing:.09em;font-weight:650;font-size:12px;background:#102438cc;border:1px solid #c0dcf555;color:#fff;padding:1px 6px;border-radius:4px;text-shadow:0 1px 2px #00152f}
+#filters[hidden],#shortFlow[hidden]{display:none}
+@media(max-width:600px){#fold{top:11px;left:min(260px,calc(100vw - 85px))}#shortFlow{top:56px}#filters>small:first-child{font-size:9px}}
 </style>
 <nav id="pad" aria-label="地圖操作">
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
@@ -118,9 +131,13 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <button id="gps">◎ 定位</button></nav>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
 <section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
-<aside><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
+<button id="fold" aria-expanded="true" aria-controls="filters" title="收合篩選" aria-label="收合篩選">‹</button>
+<div id="shortFlow" hidden></div>
+<aside id="filters"><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
 <div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="全站 PV 計數" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
-<select id="lines" aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
+<div id="trafficCard" aria-live="polite"><div id="flowState" class="trafficState">讀取路況中</div><p id="flow"></p><small>近站單點均速估算 · 非官方分級<br>低於 15 壅塞 · 15 至未滿 30 緩慢 · 30 以上順暢（km/h）</small></div>
+<label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
+<select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
 <button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
@@ -128,9 +145,9 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="捷運站快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
 <div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
-<p id="flow" style="font-size:12px;color:#ffda93"></p><div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
+<div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
-<p id="coverage">站區交通資訊</p><div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
+<div id="buildingStats"></div><p id="coverage">站區交通資訊</p><div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
 <input id="lookup" placeholder="搜尋社區、建築、停車場或門牌" aria-label="搜尋社區、建築、停車場或門牌"><div id="matches"></div><p id="locationInfo"></p>
 <details id="lotPanel"><summary id="lotSummary">停車場</summary>
 <input id="lotQuery" aria-label="搜尋停車場" placeholder="輸入停車場或路名">
@@ -183,14 +200,17 @@ const flatRows=new Map();
 function canvasRenderer(){
   const domElement=document.createElement('canvas'),ctx=domElement.getContext('2d');
   const v=new T.Vector3();
-  function path(points,fill,stroke,width){
+  function path(points,fill,stroke,width,holes=[]){
     ctx.beginPath();
-    for(const [x,z] of points){
+    for(const ring of [points,...holes]){let first=true;for(const [x,z] of ring){
       v.set(x,0,z).project(camera);
       if(v.z>1||v.z<0)return;
-      ctx.lineTo((1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2);
+      const u=(1+v.x)*innerWidth/2,w=(1-v.y)*innerHeight/2;
+      if(first)ctx.moveTo(u,w);else ctx.lineTo(u,w);
+      first=false;
     }
-    if(fill){ctx.fillStyle=fill;ctx.fill()}
+    }
+    if(fill){ctx.fillStyle=fill;ctx.fill('evenodd')}
     if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
   }
   let dirty=true;
@@ -210,7 +230,7 @@ function canvasRenderer(){
       ctx.fillStyle='#152d42';ctx.fillRect(0,0,innerWidth,innerHeight);
       for(const [z,rows] of flatRows){
         if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
-        for(const [pts,color,stroke,w] of rows)path(pts,color,stroke,w)
+        for(const feature of rows)path(...feature)
       }
       for(const {position:p} of markers){
         v.copy(p).project(camera);if(Math.abs(v.z)>1)continue;
@@ -322,9 +342,9 @@ function streetMesh(points,tags){
 // Batch facade windows; limit density on large industrial buildings.
 const windowsData=[],glassMat=surface(0x18374b),lampMat=surface(0xffd28c),litData=[];
 const frames=[],doors=[],trim=surface(0x9aaebe),doorGlass=surface(0x24506a);
-function facade(ring,height){
+function facade(ring,height,levels){
   if(height<3||windowsData.length>2600000)return;
-  const floors=Math.max(1,Math.min(36,Math.round(height/3.25)));
+  const floors=Math.max(1,Math.min(120,levels||Math.round(height/3.25)));
   const lengths=ring.map((a,i)=>a.distanceTo(ring[(i+1)%ring.length]));
   const entrance=lengths.indexOf(Math.max(...lengths));
   for(let i=0;i<ring.length;i++){
@@ -757,6 +777,84 @@ $('simulate').onchange=()=>{
   $('locationInfo').textContent='';
   arrange();
 };
+const streetLabels=new Map(),streetPool=[];
+function indexStreets(z,rows){
+  const candidates=[];
+  for(const [height,pts,t] of rows){
+    const name=t['name:zh']||t.name;
+    if(height||!name||!t.highway||/footway|cycleway|path|steps|service/.test(t.highway))continue;
+    const rank=/trunk|primary|secondary/.test(t.highway)?3:t.highway==='tertiary'?2:1;
+    const points=pts.map(project);
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],length=a.distanceTo(b);
+      if(length<8)continue;
+      for(let j=0;j<Math.ceil(length/160);j++){
+        const p=a.clone().lerp(b,(j+.5)/Math.ceil(length/160));
+        candidates.push({name,rank,p,b,length});
+      }
+    }
+  }
+  streetLabels.set(z,candidates.sort((a,b)=>b.rank-a.rank||b.length-a.length));
+}
+function showStreets(occupied,panel){
+  let n=0;
+  if(!underground&&$('streetNames').checked&&camera.position.y>24){
+    const shown=new Set(),a=new T.Vector3(),b=new T.Vector3();
+    const range=camera.position.distanceTo(controls.target);
+    const batches=[activeZone,...Array.from(streetLabels.keys()).filter(z=>z!==activeZone&&markers[z].position.distanceTo(controls.target)<range+1500)];
+    for(const z of batches){
+      for(const road of streetLabels.get(z)||[]){
+        if(n>=12)break;
+        if(shown.has(road.name)||road.rank===1&&range>800||road.rank<3&&range>1800)continue;
+        a.copy(road.p).project(camera);
+        const x=(1+a.x)*innerWidth/2,y=(1-a.y)*innerHeight/2;
+        if(a.z<0||a.z>1||x<68||y<65||x>innerWidth-68||y>innerHeight-80||
+          x<panel.right+66&&y<panel.bottom+42||x>innerWidth-225&&y>innerHeight-280)continue;
+        b.copy(road.b).project(camera);
+        let angle=Math.atan2((a.y-b.y)*innerHeight,(b.x-a.x)*innerWidth);
+        if(angle>Math.PI/2)angle-=Math.PI;
+        if(angle< -Math.PI/2)angle+=Math.PI;
+        const vertical=Math.abs(angle)>.55;
+        if(occupied.some(q=>Math.abs(q.x-x)<(q.street?165:112)&&Math.abs(q.y-y)<(vertical||q.vertical?85:42)))continue;
+        if(!streetPool[n]){
+          const el=document.createElement('span');el.className='streetName';
+          $('names').append(el);streetPool.push(el);
+        }
+        const el=streetPool[n++];
+        el.hidden=false;el.textContent=road.name;
+        el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%) rotate('+angle+'rad)';
+        occupied.push({x,y,street:true,vertical});shown.add(road.name);
+      }
+    }
+  }
+  for(;n<streetPool.length;n++)streetPool[n].hidden=true;
+}
+function buildingSize(tags){
+  const raw=String(tags.height||tags['building:height']||'').trim();
+  const m=raw.match(/^(\d+(?:\.\d+)?)\s*(m|米|公尺|ft|feet|')?$/i);
+  const metres=m?Number(m[1])*(/ft|feet|'/i.test(m[2]) ? .3048 : 1):0;
+  const count=Number(tags['building:levels']);
+  const levels=Number.isInteger(count)&&count>0&&count<=160?count:0;
+  if(metres>0&&metres<=650)return {height:metres,source:'OSM 標註高度',levels};
+  const type=tags.building,commercial=/office|commercial|retail|hospital|school|hotel/.test(type);
+  if(levels)return {height:levels*(commercial?3.8:3.2),source:'依標註樓層估算',levels};
+  const fallback={shed:3,roof:3,kiosk:3,garage:3,garages:3,house:8,detached:8,terrace:10,warehouse:9,industrial:10,school:14,supermarket:7,retail:8,apartments:19,office:23,hotel:23};
+  return {height:fallback[type]||15,source:'依建物類型估算',levels:0};
+}
+function prepareBuildings(z,rows){
+  let count=0,measured=0,levels=0;
+  for(const row of rows){
+    if(!row[0])continue;
+    const size=buildingSize(row[2]);
+    row[0]=size.height;count++;
+    if(size.source==='OSM 標註高度')measured++;
+    else if(size.levels)levels++;
+  }
+  buildingStats.set(z,'建物 '+count+' 棟 · 標註高度 '+measured+' · 樓層推估 '+levels+' · 類型推估 '+(count-measured-levels));
+  if(z===activeZone)$('buildingStats').textContent=buildingStats.get(z);
+}
+const buildingStats=new Map();
+
 function arrange(){
   camera.updateMatrixWorld();
   const streetView=camera.position.y<65;
@@ -765,9 +863,13 @@ function arrange(){
     mark.material.depthTest=mark.children[0].material.depthTest=streetView;
     mark.position.y=streetView ? .9 : 0;
   }
-  const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
+  const occupied=[],panel=($('filters').hidden?$('shortFlow'):$('filters')).getBoundingClientRect();
+  let streetsPlaced=false;
   for(const item of picked?[picked,...labels.filter(l=>l!==picked)]:labels){
     const {point,el,priority,kind}=item;
+    if(!streetsPlaced&&priority<1.99&&item!==picked){
+      showStreets(occupied,panel);streetsPlaced=true;
+    }
     if((kind==='parking'||kind==='cycle')&&!nearby(item)){el.hidden=true;continue}
     if(occupied.length>32){if(!el.hidden)el.hidden=true;continue}
     if(priority!==2&&(underground?!item.below:item.below&&!flatLayer.visible)){el.hidden=true;continue}
@@ -780,6 +882,7 @@ function arrange(){
     if(el.hidden!==hide)el.hidden=hide;
     if(!hide){occupied.push({x,y});el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'}
   }
+  if(!streetsPlaced)showStreets(occupied,panel);
   placeSignals(occupied,panel);
 }
 let arrangeTick=0;
@@ -1085,7 +1188,7 @@ function draw(height,points,tags={},holes=[],tower=false){
   border(ring,height+.09,outlines);
   for(const h of shape.holes)border(h.getPoints(),height+.09,outlines);
   reserveBlock(ring);
-  facade(ring,height);
+  facade(ring,height,tower?0:buildingSize(tags).levels);
   const geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
   geo.rotateX(-Math.PI/2);
   const mesh=new T.Mesh(geo,buildings);
@@ -1099,9 +1202,9 @@ function draw(height,points,tags={},holes=[],tower=false){
   const area=Math.round(Math.abs(T.ShapeUtils.area(ring))-shape.holes.reduce((s,h)=>s+Math.abs(T.ShapeUtils.area(h.getPoints())),0));
   const title=name||address||type||'未命名建築';
   mesh.userData.info=[title,name&&address,(name||address)&&type,tags['building:levels']&&('樓層 · '+tags['building:levels']+' 層'),
-    '模型高度約 '+height+' m · 占地約 '+area+' m²',
+    '模型高度約 '+Number(height.toFixed(1))+' m · 占地約 '+area+' m²',
     (24.9731-point.z/111200).toFixed(5)+'° N  '+(121.4443+point.x/100950).toFixed(5)+'° E',
-    tags.building?'OpenStreetMap · 高度為估算':'示意建築'].filter(Boolean).join('\n');
+    tags.building?'OpenStreetMap · '+buildingSize(tags).source:'示意建築'].filter(Boolean).join('\n');
   if(tower){
     mesh.userData.info=towerDescription;
     const item=label('台北 101 · 508 m',project(towerCenter).setY(430),1.99,towerDescription);
@@ -1469,12 +1572,14 @@ async function loadZone(z){
         rows.push([35,pts,{building:'yes',name:'台北101',height:'508','building:levels:underground':'5'},[],'landmark101']);
       }
       for(const r of rows)if(r[0]&&taipei101Row(r[2],r[1]))r[4]='landmark101';
+      indexStreets(z,rows);
+      prepareBuildings(z,rows);
       if(flatOnly){
         const points=pts=>pts.map(([x,y])=>[(x-121.4443)*100950,(24.9731-y)*111200]);
         const features=areas.map(a=>[points(a.points),'#276954',null,0]);
-        for(const [h,pts,tags] of rows){
+        for(const [h,pts,tags,holes=[]] of rows){
           if(h){
-            if(tags.location==='underground')continue;
+            if(tags.location==='underground'||+tags.level<0||+tags.layer<0)continue;
             if(taipei101Row(tags,pts)){
               features.push([points(pts),'#29686c','#b6e8dc',1.6],[points(towerPlan()),'#158d89','#e2fff9',2]);
               if(!drawn.has('label101')){
@@ -1484,9 +1589,9 @@ async function loadZone(z){
               }
               continue;
             }
-            features.push([points(pts),'#47637d','#63839e',.65]);
+            features.push([points(pts),h>=80?'#7199aa':h>=24?'#547990':'#415f79','#85a4b8',.65,holes.map(points)]);
             const name=tags['name:zh']||tags.name;
-            if(name)label(name,project(pts[0]),1.5,name+' · OpenStreetMap');
+            if(name)label(name,project(pts[0]),1.5,name+' · '+Number(h.toFixed(1))+' m · '+buildingSize(tags).source);
           }else features.push([points(pts),null,'#8ca1ae',/primary|trunk|secondary/.test(tags.highway)?4:1.5]);
         }
         for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
@@ -1519,17 +1624,8 @@ async function loadZone(z){
       const blocks=new T.Group();
       for(const list of chunks.values()){
         const detail=new T.Mesh(mergeGeometries(list),buildings);
-        const low=list.map(g=>{
-          const b=g.boundingBox,size=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());
-          return new T.BoxGeometry(size.x,size.y,size.z).translate(c.x,c.y,c.z);
-        });
-        const coarse=new T.Mesh(mergeGeometries(low),buildings);
-        const lod=new T.LOD();
-        const center=new T.Box3().setFromObject(detail).getCenter(new T.Vector3());
-        lod.position.copy(center);
-        detail.position.copy(center).negate();coarse.position.copy(detail.position);
-        lod.addLevel(detail,0);lod.addLevel(coarse,1450,.12);blocks.add(lod);
-        for(const g of low)g.dispose();
+        // Preserve rotated outlines and courtyards even at a distance. Facades have independent LOD.
+        blocks.add(detail);
         if(performance.now()-start>5){
           progressZone(z,"建立街廓",45+43*processed/Math.max(1,fresh.length));
           await yieldBuild();
@@ -1881,7 +1977,10 @@ function stationServices(z){
   clearTimeout(serviceTimer);
   const station=stops[z][0];
   $('coverage').textContent=station+'站周圍 800 公尺 · 社區清冊限土城';
-  $('flow').textContent='讀取附近車流偵測器…';
+  if($('coverage').dataset.zone!==String(z)){
+    $('coverage').dataset.zone=z;paintTraffic(null,'讀取附近車流偵測器…');
+    $('buildingStats').textContent=buildingStats.get(z)||'';
+  }
   refreshRoads(z);
   renderStations();reportLots();
   serviceTimer=setTimeout(async()=>{
@@ -1899,25 +1998,57 @@ function stationServices(z){
   },220);
 }
 const apiBase='https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/';
+function trafficLevel(speed){
+  if(!Number.isFinite(speed))return ['資料不足','unknown'];
+  if(speed<15)return ['壅塞','jam'];
+  if(speed<30)return ['緩慢','slow'];
+  return ['順暢','free'];
+}
+function trafficSummary(lanes){
+  let volume=0,known=false,weighted=0,weight=0;
+  const samples=[];
+  for(const lane of lanes){
+    const counts=(lane.Vehicles||[]).map(v=>v.Volume).filter(v=>Number.isFinite(v)&&v>=0);
+    const n=counts.reduce((a,b)=>a+b,0);
+    volume+=n;known||=counts.length>0;
+    const v=lane.Speed;
+    if(!Number.isFinite(v)||v<0||v>=200||v===0&&!n||counts.length&&!n)continue;
+    samples.push(v);
+    if(n){weighted+=v*n;weight+=n}
+  }
+  const speed=weight?weighted/weight:samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:null;
+  return {speed:speed===null?null:Math.round(speed*10)/10,count:known?volume:null};
+}
+function paintTraffic(best,reason){
+  const [state,kind]=trafficLevel(best?.speed);
+  const speed=best?.speed==null?'':best.speed+' km/h';
+  $('flow').textContent=best?'TDX · '+best.name+' · 距站 '+Math.round(best.d)+' m · '+best.time+'\n'+
+    (best.count===null?'車流量未回報':'本期 '+best.count+' 輛')+(flatOnly?'':' · 地圖車輛為模擬'):reason;
+  $('flowState').textContent=[state,speed].filter(Boolean).join('　');
+  $('shortFlow').textContent=(best?best.name+' · ':'')+state+' '+speed;
+  for(const id of ['flowState','shortFlow'])$(id).className='trafficState '+kind;
+}
 async function trafficNear(z,version){
   const all=await Promise.allSettled(['Taipei','NewTaipei'].map(async city=>{
     const meta=await cachedFeed(apiBase+'VD/City/'+city+'?$format=JSON',86400000);
     const sensors=(meta.VDs||meta).map(v=>({...v,d:distanceAt(z,+v.PositionLon,+v.PositionLat)}))
       .filter(v=>v.d<=800).sort((a,b)=>a.d-b.d);
-    if(!sensors.length||version!==serviceVersion)return null;
-    const v=sensors[0];
-    const live=await cachedFeed(apiBase+'Live/VD/City/'+city+'/'+encodeURIComponent(v.VDID)+'?$format=JSON',120000);
-    const row=(live.VDLives||live)[0],time=Date.parse(row?.DataCollectTime);
-    if(!row||Number(row.Status)!==0||!Number.isFinite(time)||Math.abs(Date.now()-time)>600000)return null;
-    const lanes=row.LinkFlows.flatMap(l=>l.Lanes);
-    const volumes=lanes.flatMap(l=>l.Vehicles||[]).map(v=>v.Volume).filter(v=>Number.isFinite(v)&&v>=0);
-    const speeds=lanes.map(l=>l.Speed).filter(v=>Number.isFinite(v)&&v>0&&v<200);
-    if(!volumes.length&&!speeds.length)return null;
-    return {d:v.d,text:[v.RoadName||v.VDID,Math.round(v.d)+' m',volumes.length?'本期 '+volumes.reduce((a,b)=>a+b,0)+' 輛':'',speeds.length?'車道均速 '+Math.round(speeds.reduce((a,b)=>a+b,0)/speeds.length)+' km/h':'',new Date(time).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'})].filter(Boolean).join(' · ')};
+    let fallback=null;
+    for(const v of sensors.slice(0,3)){
+      if(version!==serviceVersion)return null;
+      const live=await cachedFeed(apiBase+'Live/VD/City/'+city+'/'+encodeURIComponent(v.VDID)+'?$format=JSON',120000);
+      const row=(live.VDLives||live)[0],time=Date.parse(row?.DataCollectTime);
+      if(!row||Number(row.Status)!==0||!Number.isFinite(time)||time>Date.now()+120000||Date.now()-time>600000)continue;
+      const stats=trafficSummary((row.LinkFlows||[]).flatMap(l=>l.Lanes||[]));
+      const report={...stats,d:v.d,name:v.RoadName||v.VDID,time:new Date(time).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'})};
+      if(stats.speed!==null)return report;
+      if(stats.count!==null)fallback??=report;
+    }
+    return fallback;
   }));
   if(version!==serviceVersion)return;
-  const best=all.map(r=>r.value).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
-  $('flow').textContent=(best?'TDX 偵測器 · '+best.text:all.some(r=>r.status==='rejected')?'TDX 即時車流未取得':'附近無有效偵測回報')+(flatOnly?'':'。地圖車輛為模擬。');
+  const best=all.map(r=>r.value).filter(Boolean).sort((a,b)=>Number(a.speed===null)-Number(b.speed===null)||a.d-b.d)[0];
+  paintTraffic(best,all.some(r=>r.status==='rejected')?'TDX 即時車流未取得':'800 公尺內無有效偵測回報');
 }
 // Inverse TWD97 / TM2 zone 121, GRS80.
 function lonlat(x,y){
@@ -2046,5 +2177,21 @@ $('view101').onclick=()=>{
   visit(i);
   $('locationInfo').textContent=towerDescription;
 };
+function toggleFilters(folded){
+  $('filters').hidden=folded;
+  $('shortFlow').hidden=!folded;
+  const b=$('fold');
+  b.textContent=folded?'☰  篩選':'‹';
+  b.title=folded?'展開篩選':'收合篩選';
+  b.setAttribute('aria-label',b.title);
+  b.setAttribute('aria-expanded',String(!folded));
+  try{localStorage.setItem('mobility.filters',folded?'closed':'open')}catch{}
+  arrange();
+}
+$('fold').onclick=()=>toggleFilters(!$('filters').hidden);
+$('streetNames').onchange=arrange;
+let startClosed=false;
+try{startClosed=localStorage.getItem('mobility.filters')==='closed'}catch{}
+toggleFilters(startClosed);
 visit(2);
 </script></html>
