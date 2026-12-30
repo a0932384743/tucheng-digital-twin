@@ -27,7 +27,7 @@ jobs:
            ['亞東醫院',121.452409,24.997563],['府中',121.459183,25.008555],
            ['板橋',121.46251,25.014579],['新埔',121.468174,25.024236],
            ['江子翠',121.472311,25.02965],['龍山寺',121.499579,25.035449],
-           ['西門',121.508652,25.041746],['台北車站',121.517896,25.046374]
+           ['西門',121.508652,25.041746],['台北車站',121.517896,25.046374],["善導寺",121.523133,25.044746],["忠孝新生",121.533107,25.042023],["忠孝復興",121.5448626,25.0417843],["忠孝敦化",121.5516538,25.0413218],["國父紀念館",121.5579885,25.0410987],["市政府",121.5651802,25.0409916],["永春",121.576419,25.041007],["後山埤",121.582961,25.045248],["昆陽",121.593268,25.050461],["南港",121.6060423,25.0518136],["南港展覽館",121.6175001,25.055288]
           ].map((s,i)=>[...s,i]);
           const zones=[
            '24.951,121.408,24.965,121.429','24.961,121.426,24.973,121.446',
@@ -35,7 +35,7 @@ jobs:
            '24.991,121.441,25.005,121.466','25.003,121.447,25.013,121.475',
            '25.011,121.447,25.022,121.475','25.020,121.457,25.028,121.478',
            '25.026,121.462,25.038,121.487','25.028,121.485,25.041,121.506',
-           '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527'
+           '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527',"25.038246,121.515133,25.051246,121.531133","25.035523,121.525107,25.048523,121.541107","25.035284,121.536863,25.048284,121.552863","25.034822,121.543654,25.047822,121.559654","25.034599,121.549988,25.047599,121.565988","25.034492,121.557180,25.047492,121.573180","25.034507,121.568419,25.047507,121.584419","25.038748,121.574961,25.051748,121.590961","25.043961,121.585268,25.056961,121.601268","25.045314,121.598042,25.058314,121.614042","25.048788,121.609500,25.061788,121.625500"
           ].map((box,i)=>({name:stops[i][0],box}));
           function collectSignals(elements){
             const roads=new Map();
@@ -120,7 +120,7 @@ jobs:
             }
             for(const row of value.rows){
               const t=row[2];
-              for(const k in t)if(!['name','name:zh','brand','building','building:levels','height','highway','addr:street','addr:housenumber','lanes','oneway','width'].includes(k))delete t[k];
+              for(const k in t)if(!['name','name:zh','brand','building','building:levels','location','layer','level','building:levels:underground','height','highway','addr:street','addr:housenumber','lanes','oneway','width'].includes(k))delete t[k];
               bucket(row[1][Math.floor(row[1].length/2)]).rows.push(row);
             }
             for(const a of value.areas)bucket(a.points[0]).areas.push(a);
@@ -132,7 +132,7 @@ jobs:
           }
           async function main(){
             const existing=JSON.parse(fs.readFileSync('existing.json')).map(f=>f.name);
-            for(const i of [10,2,3,4,5,6,7,8,9,11,0,1]){
+            for(const i of zones.keys()){
               if(existing.includes(i+'.gz'))continue;
               const box=zones[i].box;
             const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
@@ -161,7 +161,7 @@ jobs:
             echo '[]' > existing.json
           fi
           node compile.cjs
-          if ! ls map/*.gz; then test "$(jq length existing.json)" -ge 13; fi
+          if ! ls map/*.gz; then test "$(jq length existing.json)" -ge 24; fi
       - name: Publish static files on separate map-data branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -182,4 +182,4 @@ jobs:
           git add -- *.gz README.md
           git diff --cached --quiet || git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh OSM station bundles'
           git push origin HEAD:map-data
-          test "$(ls *.gz | wc -l)" = 12
+          test "$(ls *.gz | wc -l)" = 23
