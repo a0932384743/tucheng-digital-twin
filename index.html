@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>頂埔至南港展覽館 • 移動觀測</title>
+<title>雙北捷運站區 • 移動觀測</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081526;color:#e3f5ff;font:14px system-ui}
 canvas{display:block}aside,footer{position:fixed;left:20px;padding:18px;background:#09182af2;border:1px solid #304963;border-radius:16px;max-width:calc(100% - 40px)}
@@ -117,18 +117,20 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <button id="minus" aria-label="縮小">−</button><button data-pan="0,-1" aria-label="向下移動">↓</button><button id="plus" aria-label="放大">＋</button>
 <button id="gps">◎ 定位</button></nav>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
-<section id="splash"><div>板南線 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
-<aside><small>BL01 — BL23　/　MOBILITY</small><h1>頂埔 — 南港展覽館</h1>
+<section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
+<aside><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
+<div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="計數服務暫無回應" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
+<select id="lines" aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
 <p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
-<div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
+<div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="捷運站快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
 <div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
-<div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
+<p id="flow" style="font-size:12px;color:#ffda93"></p><div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
-<p id="coverage">社區、停車場限土城原觀測區 · YouBike 為沿線合計</p><div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
+<p id="coverage">站區交通資訊</p><div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
 <input id="lookup" placeholder="搜尋社區、建築、停車場或門牌" aria-label="搜尋社區、建築、停車場或門牌"><div id="matches"></div><p id="locationInfo"></p>
 <details id="lotPanel"><summary id="lotSummary">停車場</summary>
 <input id="lotQuery" aria-label="搜尋停車場" placeholder="輸入停車場或路名">
@@ -140,6 +142,10 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　門窗、路寬、植栽、車流與樓高含推估<br>
 <a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>
+<script>
+// Station centers in WGS84. Source: https://gist.github.com/henry40408/04ee9d6c9e82a02d94e8d1a9682c9f9f and station articles on zh.wikipedia.org (CC BY-SA 4.0).
+window.metroNetwork={"rows":[["南港軟體園區",121.6159291,25.0599419,"BR23"],["東湖",121.6117183,25.0671258,"BR22"],["葫洲",121.607389,25.0724829,"BR21"],["大湖公園",121.602658,25.083351,"BR20"],["內湖",121.5942576,25.0838996,"BR19"],["文德",121.585527,25.078436,"BR18"],["港墘",121.5756865,25.0801772,"BR17"],["西湖",121.567597,25.081906,"BR16"],["劍南路",121.5550972,25.0847974,"BR15"],["大直",121.5468824,25.0796581,"BR14"],["松山機場",121.549643,25.063718,"BR13"],["中山國中",121.5439248,25.0607843,"BR12"],["南京復興",121.544514,25.0519749,"G16/BR11"],["大安",121.5438667,25.0331472,"R05/BR09"],["科技大樓",121.5436451,25.0261364,"BR08"],["六張犁",121.553126,25.02379,"BR07"],["麟光",121.5587292,25.0184814,"BR06"],["辛亥",121.557102,25.005483,"BR05"],["萬芳醫院",121.558095,24.999335,"BR04"],["萬芳社區",121.570705,24.99784,"BR03"],["木柵",121.573147,24.998231,"BR02"],["動物園",121.5794981,24.9981707,"BR01"],["松山",121.577778,25.048889,"G19"],["南京三民",121.5643,25.0514194,"G18"],["台北小巨蛋",121.551498889,25.051685694,"G17"],["松江南京",121.5327444,25.0526894,"O08/G15"],["中山",121.520518,25.052433,"G14/R11"],["北門",121.5079931,25.0495568,"G13"],["小南門",121.510975,25.035277,"G11"],["中正紀念堂",121.518244,25.032406,"G10/R08"],["古亭",121.523279,25.025473,"O05/G09"],["台電大樓",121.527181,25.02072,"G08"],["公館",121.534412,25.014347,"G07"],["萬隆",121.538552,25.0025439,"G06"],["景美",121.5405874,24.9921332,"G05"],["大坪林",121.5418,24.9831,"G04"],["七張",121.54322,24.9750109,"G03"],["小碧潭",121.5295777,24.9720931,"G03A"],["新店區公所",121.541192,24.967498,"G02"],["新店",121.537557,24.9578719,"G01"],["象山",121.5689,25.0327,"R02"],["台北101/世貿",121.562438,25.0329427,"R03"],["信義安和",121.5516486,25.0331602,"R04"],["大安森林公園",121.53528,25.03306,"R06"],["東門",121.528851,25.03389,"O06/R07"],["台大醫院",121.515715,25.041003,"R09"],["雙連",121.520627,25.057805,"R12"],["民權西路",121.519346,25.062879,"O11/R13"],["圓山",121.5200551,25.0708435,"R14"],["劍潭",121.525078,25.084873,"R15"],["士林",121.52623,25.093535,"R16"],["芝山",121.522514,25.1030599,"R17"],["明德",121.518848,25.109721,"R18"],["石牌",121.515136,25.115078,"R19"],["唭哩岸",121.506252,25.120872,"R20"],["奇岩",121.500889,25.126605,"R21"],["北投",121.498695,25.131977,"R22"],["新北投",121.502534,25.136947,"R22A"],["復興崗",121.485424,25.137532,"R23"],["忠義",121.473226,25.131058,"R24"],["關渡",121.467188,25.12571,"R25"],["竹圍",121.4592857,25.133598,"R26"],["紅樹林",121.458791,25.154693,"R27"],["淡水",121.445459,25.167935,"R28"],["南勢角",121.509767,24.989714,"O01"],["景安",121.5048071,24.9937133,"O02"],["永安市場",121.5110392,25.0023175,"O03"],["頂溪",121.515416,25.0128479,"O04"],["行天宮",121.53282,25.0604614,"O09"],["中山國小",121.5271317,25.0627591,"O10"],["大橋頭",121.5131091,25.0631761,"O12"],["台北橋",121.500932,25.063048,"O13"],["菜寮",121.491432,25.0594539,"O14"],["三重",121.4841009,25.0552855,"O15"],["先嗇宮",121.47129,25.0465799,"O16"],["頭前庄",121.4607719,25.0397749,"O17"],["新莊",121.4524832,25.0362597,"O18"],["輔大",121.4353916,25.032913,"O19"],["丹鳳",121.4226589,25.0289088,"O20"],["迴龍",121.41194,25.02194,"O21"],["三重國小",121.4965,25.0707449,"O50"],["三和國中",121.48749,25.077349,"O51"],["徐匯中學",121.479925,25.08035,"O52"],["三民高中",121.4729395,25.0856209,"O53"],["蘆洲",121.4644714,25.0915536,"O54"],["十四張",121.52333,24.98444,"Y08/K09"],["秀朗橋",121.52917,24.98583,"Y09"],["景平",121.52083,24.99611,"Y10"],["中和",121.496194,25.002389,"Y12"],["橋和",121.49361,25.00833,"Y13"],["中原",121.48722,25.00917,"Y14"],["板新",121.47361,25.01056,"Y15"],["新埔民生",121.46528,25.02278,"Y17"],["幸福",121.45806,25.04917,"Y19"],["新北產業園區",121.45861,25.06167,"Y20/A03"],["新莊副都心",121.44555611,25.05888889,"A04"],["泰山",121.43917,25.05306,"A05"],["泰山貴和",121.4225,25.03305611,"A06"],["林口",121.36111,25.06556,"A09"],["竿蓁林",121.45194,25.15972,"V02"],["淡金鄧公",121.460840611,25.169039694,"V03"],["淡江大學",121.455712694,25.177480806,"V04"],["淡金北新",121.45056,25.18361,"V05"],["新市一路",121.448123194,25.183897806,"V06"],["淡水行政中心",121.444504111,25.188953306,"V07"],["濱海義山",121.4373806,25.1897306,"V08"],["濱海沙崙",121.431694,25.1905,"V09"],["淡海新市鎮",121.432472,25.195667,"V10"],["崁頂",121.43461389,25.20094389,"V11"],["台北海洋大學",121.426285,25.191161111,"V26"],["沙崙",121.4171889,25.18745,"V27"],["淡水漁人碼頭",121.418672306,25.182058194,"V28"],["雙城",121.489778,24.946444,"K01"],["玫瑰中國城",121.49388889,24.95075,"K02"],["台北小城",121.49933306,24.95369389,"K03"],["耕莘安康醫院",121.505,24.954472,"K04"],["景文科大",121.51047194,24.95558306,"K05"],["安康",121.51716694,24.96516694,"K06"],["陽光運動公園",121.51952806,24.97233306,"K07"],["新和國小",121.51866694,24.98347194,"K08"]],"codes":{"南港展覽館":"BL23/BR24","忠孝復興":"BL15/BR10","西門":"BL11/G12","南港":"BL22","昆陽":"BL21","後山埤":"BL20","永春":"BL19","市政府":"BL18","國父紀念館":"BL17","忠孝敦化":"BL16","忠孝新生":"BL14/O07","善導寺":"BL13","台北車站":"BL12/R10/A01","龍山寺":"BL10","江子翠":"BL09","新埔":"BL08","板橋":"BL07/Y16","府中":"BL06","亞東醫院":"BL05","海山":"BL04","土城":"BL03","永寧":"BL02","頂埔":"BL01","景安":"O02/Y11","頭前庄":"O17/Y18","大坪林":"G04/Y07","三重":"O15/A02","紅樹林":"R27/V01"}};
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as T from 'three';
@@ -152,8 +158,8 @@ let underground=false;
 const lower=new T.Scene();
 lower.background=new T.Color(0x071726);
 lower.fog=new T.FogExp2(0x071726,.00038);
-const grid=new T.GridHelper(30000,1200,0x315573,0x16324b);
-grid.position.set(7600,-32,-4000);lower.add(grid);
+const grid=new T.GridHelper(50000,1000,0x315573,0x16324b);
+grid.position.set(4000,-32,-11000);lower.add(grid);
 const flatLayer=new T.Group();
 scene.add(flatLayer);
 function flatMark(geometry,color,x=0,z=0,angle=0,kind='station'){
@@ -172,11 +178,65 @@ function volume(x,z,w,d,y,h,color,angle=0){
   block.add(new T.LineSegments(new T.EdgesGeometry(block.geometry),new T.LineBasicMaterial({color})));
   lower.add(block);
 }
-const renderer=new T.WebGLRenderer({antialias:true});
+// Project the same station features onto a 2D canvas when hardware WebGL is unavailable.
+const flatRows=new Map();
+function canvasRenderer(){
+  const domElement=document.createElement('canvas'),ctx=domElement.getContext('2d');
+  const v=new T.Vector3();
+  function path(points,fill,stroke,width){
+    ctx.beginPath();
+    for(const [x,z] of points){
+      v.set(x,0,z).project(camera);
+      if(v.z>1||v.z<0)return;
+      ctx.lineTo((1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2);
+    }
+    if(fill){ctx.fillStyle=fill;ctx.fill()}
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke()}
+  }
+  let dirty=true;
+  return {domElement,setPixelRatio(){},getPixelRatio(){return 1},
+    setSize(w,h){domElement.width=w;domElement.height=h;dirty=true},
+    invalidate(){dirty=true},
+    setAnimationLoop(frame){
+      let prev=0;
+      function step(now){
+        if(now-prev>40&&(movement||dirty)){dirty=false;prev=now;frame(now)}
+        requestAnimationFrame(step)
+      }
+      requestAnimationFrame(step);
+    },
+    render(){
+      camera.updateMatrixWorld();
+      ctx.fillStyle='#152d42';ctx.fillRect(0,0,innerWidth,innerHeight);
+      for(const [z,rows] of flatRows){
+        if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
+        for(const [pts,color,stroke,w] of rows)path(pts,color,stroke,w)
+      }
+      for(const {position:p} of markers){
+        v.copy(p).project(camera);if(Math.abs(v.z)>1)continue;
+        ctx.fillStyle='#32eaca';ctx.beginPath();ctx.arc((v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,6,0,Math.PI*2);ctx.fill()
+      }
+    }};
+}
+let renderer,flatOnly=false;
+try{renderer=new T.WebGLRenderer({antialias:true})}catch{
+  flatOnly=true;renderer=canvasRenderer();
+  for(const id of ['meters','above','below','traffic','near','shopView','shopToggle','footprints','day','greenbar'])$(id).hidden=true;
+  $('shopCount').parentElement.hidden=true;
+  $('footprints').closest('div').hidden=true;
+  document.querySelector('h1').textContent='雙北捷運生活圈 · 2D';
+}
+
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.append(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.maxPolarAngle=1.49;
+if(flatOnly){
+  controls.enableRotate=false;controls.maxPolarAngle=.001;
+  controls.mouseButtons.LEFT=T.MOUSE.PAN;
+  controls.touches.ONE=T.TOUCH.PAN;
+  controls.addEventListener('change',()=>renderer.invalidate());
+}
 controls.minDistance=7;
 function resize(){
   renderer.setSize(innerWidth,innerHeight);
@@ -199,7 +259,7 @@ sun.position.set(4,6,2);
 scene.add(sun);
 const project=([lon,lat])=>new T.Vector3((lon-121.4443)*100950,1,(24.9731-lat)*111200);
 const buildings=new T.MeshStandardMaterial({color:0x395979});
-const terrain=new T.Mesh(new T.PlaneGeometry(52000,52000),new T.MeshBasicMaterial({color:0x0d2031}));
+const terrain=new T.Mesh(new T.PlaneGeometry(80000,80000),new T.MeshBasicMaterial({color:0x0d2031}));
 terrain.rotation.x=-Math.PI/2;
 terrain.position.y=-.08;
 scene.add(terrain);
@@ -558,7 +618,7 @@ scene.add(cars);
 const houses=[],labels=[],ray=new T.Raycaster(),canvas=renderer.domElement;
 const accent=new T.MeshStandardMaterial({color:0x48cdc4,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 $('near').onclick=()=>{
-  const segment=paths.slice(0,160).map((_,i)=>paths[Math.floor(i*paths.length/Math.min(160,paths.length))])
+  const segment=roadPaths.slice(0,160)
     .sort((a,b)=>a.a.distanceTo(controls.target)-b.a.distanceTo(controls.target))[0];
   if(segment){
     if(!cars.visible)$('traffic').click();
@@ -572,7 +632,7 @@ function showItem(item){
   if(item.priority!==2&&!item.below)setDepth(false);
   picked=item;
   $('locationInfo').textContent=item.info||item.title;
-  if(item.priority===2){visit(stops.findIndex(([name])=>item.title.endsWith(name+'站')));return}
+  if(item.priority===2){visit(item.stopIndex);return}
   if(!enabled[item.kind])$(item.kind).click();
   travel(zoneAt(24.9731-item.point.z/111200,121.4443+item.point.x/100950),item.point.x,item.point.z,180);
   arrange();
@@ -705,6 +765,7 @@ function arrange(){
   const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
   for(const item of picked?[picked,...labels.filter(l=>l!==picked)]:labels){
     const {point,el,priority,kind}=item;
+    if((kind==='parking'||kind==='cycle')&&!nearby(item)){el.hidden=true;continue}
     if(occupied.length>32){if(!el.hidden)el.hidden=true;continue}
     if(priority!==2&&(underground?!item.below:item.below&&!flatLayer.visible)){el.hidden=true;continue}
     if(priority!==2&&!enabled[kind]){el.hidden=true;continue;}
@@ -1013,12 +1074,12 @@ async function streets(box){
   const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
   const query=basic.replace('primary|','trunk|primary|living_street|service|footway|cycleway|path|')
     .replace(');out geom;', 'rel[type=multipolygon][building]('+box+');rel[type=multipolygon][leisure~"^(park|garden)$"]('+box+');rel[type=multipolygon][landuse~"^(forest|grass|meadow)$"]('+box+'););out geom;');
-  const request=q=>data('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),28000);
+  const request=(q,host='overpass-api.de')=>data('https://'+host+'/api/interpreter?data='+encodeURIComponent(q),24000);
   let response;
   try{
     response=await request(query);
     if(response.remark||!response.elements?.length)throw Error('Incomplete OSM response');
-  }catch{response=await request(basic)}
+  }catch{response=await request(basic,'overpass.kumi.systems');if(response.remark)throw Error('Incomplete OSM response')}
   const elements=mapFeatures(response.elements);
   const rows=[],areas=[];
   for(const {tags,geometry:g,holes=[]} of elements){
@@ -1078,7 +1139,7 @@ async function fetchZone({index,box,point,base},progress){
     try{return {...await unpack(cache),source:'本機快取'}}catch{}
   }
   progress('讀取靜態圖資',12);
-  for(const root of [base,'https://cdn.jsdelivr.net/gh/a0932384743/tucheng-digital-twin@map-data/']){
+  if(index<23)for(const root of [base,'https://cdn.jsdelivr.net/gh/a0932384743/tucheng-digital-twin@map-data/']){
     try{
       const response=await fetch(root+index+'.gz',{signal:AbortSignal.timeout(6000)});
       if(!response.ok)throw Error(response.status);
@@ -1147,17 +1208,15 @@ function monitor(){
 let slowSamples=0,fastSamples=0;
 let fps=0,framesSeen=0,sampleTime=performance.now();
 
-async function stations(){
+async function stations(z){
   const parse=(rows,ntpc)=>{
     const list=[];
     for(const r of rows){
+      if(!(distanceAt(z,+r.lng,+r.lat)<=800))continue;
       const id=String(ntpc?r.sno:r.station_no);
       if(!stationIDs.has(id)){
         const lon=Number(r.lng),lat=Number(r.lat);
-        const inNorth=zones.some(({box})=>{
-          const [s,w,n,e]=box.split(',').map(Number);
-          return lat>=s&&lat<=n&&lon>=w&&lon<=e;
-        });
+        const inNorth=distanceAt(z,lon,lat)<=800;
         if(!inNorth||!/^[0-9]+$/.test(id))continue;
         const title=ntpc?r.sna:r.name_tw;
         if(!title)continue;
@@ -1165,7 +1224,7 @@ async function stations(){
         stationIDs.add(id);
       }
       const time=String(ntpc?r.mday:r.time).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$/,'$1-$2-$3 $4:$5:$6');
-      const timestamp=Date.parse(time.replace(' ','T')+'+08:00');
+      const timestamp=Date.parse(time.replace(' ','T')+(/Z$|[+-]\d\d:?\d\d$/.test(time)?'':'+08:00'));
       const n=Number((ntpc?r.sbi_quantity:r.available_spaces)??NaN),m=Number((ntpc?r.bemp:r.empty_spaces)??NaN);
       if(!Number.isFinite(timestamp)||!Number.isInteger(n)||!Number.isInteger(m)||n<0||m<0)continue;
       list.push({id,time,timestamp,n,m,eb:Number(ntpc?r.eyb_quantity:r.available_spaces_detail?.eyb),open:Number(ntpc?r.act:r.status)===1});
@@ -1173,11 +1232,11 @@ async function stations(){
     if(!list.length)throw Error('No stations');
     return list;
   };
-  try{
-    const list=parse(await data('https://data.ntpc.gov.tw/api/datasets/010E5B15-3823-4B20-B401-B1CF000550C5/json?page=0&size=1000'),true);
-    
-    try{return list.concat(parse(await data('https://apis.youbike.com.tw/json/station-yb2.json'),false))}catch{return list}
-  }catch{return parse(await data('https://apis.youbike.com.tw/json/station-yb2.json'),false)}
+  const result=await Promise.allSettled([
+    cachedFeed('https://apis.youbike.com.tw/json/station-yb2.json').then(rows=>parse(rows,false)),
+    paged('010E5B15-3823-4B20-B401-B1CF000550C5',60000).then(rows=>parse(rows,true))
+  ]);
+  return result.flatMap(x=>x.value||[]);
 }
 let totalParks=0;
 const stops=[
@@ -1187,7 +1246,7 @@ const stops=[
  ['板橋',121.46251,25.014579],['新埔',121.468174,25.024236],
  ['江子翠',121.472311,25.02965],['龍山寺',121.499579,25.035449],
  ['西門',121.508652,25.041746],['台北車站',121.517896,25.046374],["善導寺",121.523133,25.044746],["忠孝新生",121.533107,25.042023],["忠孝復興",121.5448626,25.0417843],["忠孝敦化",121.5516538,25.0413218],["國父紀念館",121.5579885,25.0410987],["市政府",121.5651802,25.0409916],["永春",121.576419,25.041007],["後山埤",121.582961,25.045248],["昆陽",121.593268,25.050461],["南港",121.6060423,25.0518136],["南港展覽館",121.6175001,25.055288]
-].map((s,i)=>[...s,i]);
+].concat(window.metroNetwork.rows).map(([name,x,y,code],i)=>[name,x,y,i,window.metroNetwork.codes[name]||code]);
 const zones=[
  '24.951,121.408,24.965,121.429','24.961,121.426,24.973,121.446',
  '24.965,121.435,24.981,121.458','24.979,121.435,24.993,121.458',
@@ -1195,20 +1254,37 @@ const zones=[
  '25.011,121.447,25.022,121.475','25.020,121.457,25.028,121.478',
  '25.026,121.462,25.038,121.487','25.028,121.485,25.041,121.506',
  '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527',"25.038246,121.515133,25.051246,121.531133","25.035523,121.525107,25.048523,121.541107","25.035284,121.536863,25.048284,121.552863","25.034822,121.543654,25.047822,121.559654","25.034599,121.549988,25.047599,121.565988","25.034492,121.557180,25.047492,121.573180","25.034507,121.568419,25.047507,121.584419","25.038748,121.574961,25.051748,121.590961","25.043961,121.585268,25.056961,121.601268","25.045314,121.598042,25.058314,121.614042","25.048788,121.609500,25.061788,121.625500"
-].map((box,i)=>({name:stops[i][0],box}));
+].concat(stops.slice(23).map(([,x,y])=>[y-.0073,x-.008,y+.0073,x+.008].map(v=>v.toFixed(6)).join(','))).map((box,i)=>({name:stops[i][0],box}));
+const routes={BL:'板南線',R:'淡水信義線',G:'松山新店線',O:'中和新蘆線',BR:'文湖線',Y:'環狀線',A:'機場捷運雙北段',V:'淡海輕軌',K:'安坑輕軌'};
+const codesOf=i=>stops[i][4].split('/');
+for(const [prefix,name] of Object.entries(routes))$('lines').add(new Option(name,prefix));
+function stationFilter(){
+ const q=norm($('findStation').value).replace(/臺/g,'台').toLowerCase(),prefix=$('lines').value;
+ for(const [i,b] of Array.from($('route').children).entries()){
+   const code=codesOf(i).find(c=>c.replace(/[^A-Z]/g,'')===prefix);
+   b.hidden=q?!norm(stops[i][0]+stops[i][4]).toLowerCase().includes(q):!code;
+   b.style.order=parseInt((code||'0').replace(/^\D+/,''))*2+Number(/A$/.test(code||''));
+ }
+}
+$('lines').onchange=()=>{$('findStation').value='';stationFilter();$('route').scrollTop=0};
+$('findStation').oninput=stationFilter;
+
 const markers=[];
 for(const [i,[name,lon,lat]] of stops.entries()){
-  const pt=project([lon,lat]),code='BL'+String(i+1).padStart(2,'0');
-  const station=label(code+'  '+name+'站',pt.clone().setY(0),2,'捷運'+name+'站 · 板南線 '+code+' · 地下車站範圍示意');
-  station.el.textContent='↓ '+station.title;
-  const other=markers.at(-1)?.position||project(stops[1].slice(1));
-  const dx=other.x-pt.x,dz=other.z-pt.z,angle=Math.atan2(dx,dz);
-  volume(pt.x,pt.z,42,148,-9,9,0x55e7ce,angle);
-  volume(pt.x,pt.z,30,174,-21,9,0x409fff,angle);
-  if(i)for(const offset of [-6,6])volume(pt.x+dx/2+offset*Math.cos(angle),pt.z+dz/2-offset*Math.sin(angle),4,Math.hypot(dx,dz),-21,4,0x309cff,angle);
+  const pt=project([lon,lat]),code=stops[i][4];
+  const station=label(code+'  '+name+'站',pt.clone().setY(0),2,'捷運'+name+'站 · '+code);
+  station.stopIndex=i;
+  if(i<23){
+    station.el.textContent='↓ '+station.title;
+    const other=markers.at(-1)?.position||project(stops[1].slice(1));
+    const dx=other.x-pt.x,dz=other.z-pt.z,angle=Math.atan2(dx,dz);
+    volume(pt.x,pt.z,42,148,-9,9,0x55e7ce,angle);
+    volume(pt.x,pt.z,30,174,-21,9,0x409fff,angle);
+    if(i)for(const offset of [-6,6])volume(pt.x+dx/2+offset*Math.cos(angle),pt.z+dz/2-offset*Math.sin(angle),4,Math.hypot(dx,dz),-21,4,0x309cff,angle);
+    flatMark(new T.PlaneGeometry(42,148),0x1fead6,pt.x,pt.z,angle);
+  }
   const marker=new T.Group();
   marker.position.copy(pt);
-  flatMark(new T.PlaneGeometry(42,148),0x1fead6,pt.x,pt.z,angle);
   scene.add(marker);markers.push(marker);
   const button=document.createElement('button');
   button.innerHTML='<small>'+code+'</small>'+name;
@@ -1216,6 +1292,7 @@ for(const [i,[name,lon,lat]] of stops.entries()){
   button.onclick=()=>visit(i);
   $('route').append(button);
 }
+stationFilter();
 const loaded=new Set(),pending=new Map(),drawn=new Set(),parksAll=[];
 let selectedStop=0,activeZone=0;
 let journey=0,movement=null,fade=null,buildQueue=Promise.resolve(),retry=null;
@@ -1264,7 +1341,8 @@ async function travel(z,x,y,d){
   if(!loaded.size&&!pending.size)focusAt(x,y,d);
   const travelStart=performance.now();
   await loadZone(z);
-  if(key!==journey||!loaded.has(z))return;
+  if(key!==journey)return;
+  if(!loaded.has(z)){focusAt(x,y,d);return}
   retry=null;
   fly(x,y,d);
 }
@@ -1281,7 +1359,7 @@ function setSource(z,message){
   $('source').textContent=zones[z].name+' · '+message;
   $('prepare').textContent=$('source').textContent;
   if(loaded.has(z)||message.includes('失敗'))$('loading').hidden=true;
-  if(loaded.has(z))$('splash').style.opacity='0';
+  if(loaded.has(z)||message.includes('失敗'))$('splash').style.opacity='0';
   $('retryMap').hidden=!message.includes('失敗');
 }
 $('retryMap').onclick=()=>retry?retry():loadZone(activeZone);
@@ -1290,7 +1368,7 @@ function yieldBuild(){
   return new Promise(resolve=>setTimeout(resolve,0));
 }
 async function loadZone(z){
-  if(z===activeZone){shopCursor=0;refreshShopCount()}
+  if(z===activeZone){shopCursor=0;refreshShopCount();stationServices(z)}
   if(loaded.has(z)){setSource(z,'OSM 街區 · 已載入');return}
   progressZone(z,'正在載入街區…',4);
   if(pending.has(z))return pending.get(z);
@@ -1298,6 +1376,21 @@ async function loadZone(z){
     try{
       const began=performance.now();
       const {rows,areas,signals,cells,source}=await fetchMap(z);
+      if(flatOnly){
+        const points=pts=>pts.map(([x,y])=>[(x-121.4443)*100950,(24.9731-y)*111200]);
+        const features=areas.map(a=>[points(a.points),'#276954',null,0]);
+        for(const [h,pts,tags] of rows){
+          if(h){
+            if(tags.location==='underground')continue;
+            features.push([points(pts),'#47637d','#63839e',.65]);
+            const name=tags['name:zh']||tags.name;
+            if(name)label(name,project(pts[0]),1.5,name+' · OpenStreetMap');
+          }else features.push([points(pts),null,'#8ca1ae',/primary|trunk|secondary/.test(tags.highway)?4:1.5]);
+        }
+        for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
+        flatRows.set(z,features);loaded.add(z);renderer.invalidate();
+        setSource(z,'2D · '+source);arrange();return;
+      }
       progressZone(z,'準備街廓',45);
       const work=buildQueue.then(async()=>{
       const fresh=rows.filter(r=>!drawn.has(r[4]));
@@ -1350,7 +1443,8 @@ async function loadZone(z){
       plant(patches);
       flushMap();finishFacades();
       labels.sort((a,b)=>b.priority-a.priority);
-      loaded.add(z);loadShops(z);
+      loaded.add(z);if(z<23)loadShops(z);else{shopZones.set(z,localSigns(z).length);refreshShopCount()}
+      if(z===activeZone)refreshRoads(z);
       const seconds=((performance.now()-began)/1000).toFixed(2);
       statsByZone.set(z,source+' · '+seconds+' 秒'+(cells?' · '+cells+' 格':''));
       arrange();setSource(z,'OSM 街區 · '+source+' '+seconds+' 秒');
@@ -1444,7 +1538,7 @@ function requestFix(){
     const time=new Date(timestamp||Date.now()).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
     const summary='定位精度約 '+Math.ceil(radius)+' 公尺 · '+time+'\n';
     if(zone<0){
-      $('geoText').textContent=summary+'位置超出頂埔至南港展覽館圖資範圍，保留原視角。';
+      $('geoText').textContent=summary+'位置超出雙北捷運站區圖資範圍，保留原視角。';
       return;
     }
     const point=project([lon,lat]).setY(1.5);
@@ -1472,7 +1566,8 @@ function approach(){
   if(movement||retry||performance.now()-lastCheck<150)return;
   lastCheck=performance.now();
   const {x,z}=controls.target;
-  for(const j of [activeZone-1,activeZone+1]){
+  const near=markers.map((m,j)=>[j,Math.hypot(x-m.position.x,z-m.position.z)]).filter(([j,d])=>j!==activeZone&&d<1050).sort((a,b)=>a[1]-b[1]);
+  for(const [j] of near.slice(0,1)){
     if(!zones[j]||loaded.has(j)||pending.has(j)||performance.now()<cooldown.get(j))continue;
     const [s,w,n,e]=zones[j].box.split(',').map(Number);
     const lat=24.9731-z/111200,lon=121.4443+x/100950;
@@ -1480,7 +1575,7 @@ function approach(){
     const gap=Math.hypot(Math.max(0,w-lon,lon-e)*100950,Math.max(0,s-lat,lat-n)*111200);
     const [as,aw,an,ae]=zones[activeZone].box.split(',').map(Number);
     const edge=Math.min((lat-as)*111200,(an-lat)*111200,(lon-aw)*100950,(ae-lon)*100950);
-    if(gap<margin&&edge<margin)loadZone(j);
+    if(gap<margin&&edge<margin&&!pending.size)loadZone(j);
   }
 }
 controls.addEventListener('change',()=>{
@@ -1521,10 +1616,10 @@ renderer.setAnimationLoop(ms=>{
     }
     if($('meters').open)monitor();
   }
-  const count=Math.min(paths.length,160);
+  const count=Math.min(roadPaths.length,160);
   for(const mesh of cars.children)mesh.count=count;
   for(let i=0;cars.visible && i<count;i++){
-    const {a,b,length}=paths[Math.floor(i*paths.length/count)];
+    const {a,b,length}=roadPaths[Math.floor(i*roadPaths.length/count)];
     dummy.position.lerpVectors(a,b,(ms*.012/length+i*.618)%1);
     dummy.position.y=.92;
     dummy.scale.setScalar(1.42);
@@ -1566,6 +1661,7 @@ let statusMap=new Map();
 function filter(){
   $('list').replaceChildren();
   for(const {name,address,item,display} of bikes){
+    if(!nearby(item))continue;
     if(!norm(name+address).includes(norm($('search').value)))continue;
     const b=document.createElement('button');
     b.textContent=name+' · '+display;
@@ -1575,10 +1671,12 @@ function filter(){
 }
 $('search').oninput=filter;
 function renderStations(){
-  $('total').textContent=bikes.length;
+  const local=bikes.filter(b=>nearby(b.item));
+  $('total').textContent=local.length;
   labels.sort((a,b)=>b.priority-a.priority);
   let count=0,rent=0,park=0;
   for(const b of bikes){
+    b.pin.visible=b.ring.visible=nearby(b.item);if(!b.pin.visible)continue;
     const r=statusMap.get(b.id);
     const fresh=r&&Date.now()-r.timestamp<900000&&r.timestamp<=Date.now()+120000;
     const live=fresh&&r.open;
@@ -1594,22 +1692,13 @@ function renderStations(){
   }
   $('rent').textContent=count?rent:'—';
   $('park').textContent=count?park:'—';
-  $('count').textContent='YouBike · '+bikes.length+' 站 / '+count+' 站可統計';
+  $('count').textContent='YouBike · '+local.length+' 站 / '+count+' 站可統計';
   $('details').textContent=count?'借還總數僅含 15 分鐘內有效營運站':'僅顯示站點位置 · 等待有效回報';
   filter();arrange();
 }
-async function update(){
-  try{
-    const rows=await stations();
-    for(const r of rows)if(!statusMap.has(r.id)||statusMap.get(r.id).timestamp<=r.timestamp)statusMap.set(r.id,r);
-  }catch{}
-  renderStations();
-  setTimeout(update,60000);
-}
-renderStations();
-update();
 // NTPC off-street parking registry. Coordinates refer to sites, not necessarily entrances.
-const lots=[["130092","俥亭員林平面停車場","15","0","小型車計時30元;","0~24時","新北市土城區中央路2段99號旁",121.44224,24.977787],["130103","土城中央二平面停車場","274","0","小型車計時60元;小型車月租2000元;","0~24時","新北市土城區中央路1段302號對面空地",121.443462,24.982004],["130109","Times土城中央路二段第2停車場","13","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區中央路2段21巷128號旁",121.445774,24.979159],["130011","捷運海山站轉乘停車場","63","99","小型車計時40元;小型車計時20元;小型車月租3500元;機車計次20元;機車月租300元;","0~24時","新北市土城區海山路39號B1",121.449172,24.986984],["130112","Times土城慶樂街停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區慶樂街2-1號旁",121.439555,24.972663],["130115","上源停車場","11","0","小型車計時30元;小型車月租3500元;","0~24時","新北市土城區青和街333號旁",121.457571,24.979944],["130070","金城平面停車場","63","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段與明德路1段交叉口",121.452852,24.979976],["130017","新北市土城區公所行政大樓前廣場停車場","44","74","小型車計時30元;","週一~週五上午8時~下午6時止、國定例假日不開放","新北市土城區金城路1段101號",121.443121,24.972264],["130071","學成公園地下停車場","179","22","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租月租300元;","0~24時","新北市土城區學成路81號B1~B3",121.450967,24.988405],["130072","員和公園地下停車場","53","10","小型車計時20元;小型車月租3500元;身障車月租2000元;機車免費;","0~24時","新北市土城區中央路2段59號B1",121.442987,24.978805],["130081","Times土城興城路停車場","47","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區興城路112號旁",121.44057,24.97141],["130091","Times土城金城路商場停車場","51","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區金城路2段90號",121.453591,24.980626],["130126","晉呈資產管理有限公司明德停車場","50","0","小型車計時100元;小型車月租5000元;","0~24時","新北市土城區明德路2段101號旁空地",121.450934,24.981337],["130132","土城區忠義公園地下停車場","57","0","小型車計時20元;小型車月租2500元;身障車月租1250元;","0~24時","新北市土城區忠義路74號B1、B2",121.440056,24.965244],["130131","Times土城清水路停車場","8","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路82號對面",121.456963,24.98183],["130130","Times土城清水路第2停車場","6","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路99巷9號對面",121.456852,24.982163],["130014","土城區綜合體育場附設停車場","58","0","小型車月租2000元;","0~24時","新北市土城區裕民路193-1號",121.453888,24.987131],["130134","員和青年社會住宅地下停車場","248","0","小型車計時50元;小型車月租2800元;","0~24時","新北市土城區莊園街155號B1~B3",121.448309,24.982455],["130056","土城區莒光四村平面停車場","313","36","小型車計時30元;小型車月租3000元;身障車月租2000元;機車計次10元;機車月租200元;身障機車月租100元;","0~24時","新北市土城區中央路1段189巷口南側",121.446472,24.987083],["130003","土城區員林平面停車場","46","0","小型車計時30元;小型車月租3300元;身障車月租1600元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中正路67巷26號對面",121.444102,24.976513],["130136","土城板院段平面停車場","47","38","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租300元;","0~24時","新北市土城區學府路1段23巷與99巷交叉口",121.457158,24.986563],["130137","新詠明德停車場","38","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段80號旁空地",121.453215,24.98039],["130010","捷運永寧站轉乘停車場","236","436","小型車計時20元;小型車計時10元;小型車月租2500元;身障車計時1250元;機車計次20元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區中央路3段105號",121.435901,24.966484],["130116","宏達經營管理顧問有限公司學士停車場","17","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學士路413號斜對面空地",121.446226,24.977081],["130099","萬應科技金城停車場","30","0","小型車計時30元;小型車月租2000元;","0~24時","新北市土城區金城路1段與學府路交叉口50公尺處",121.445915,24.97523],["130024","中央路加油站收費停車場","26","0","小型車月租5000元;","0~24時","新北市土城區中央路3段83號B1",121.438278,24.968053],["130141","Times土城福祥街停車場","74","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區福祥街39號對面",121.440689,24.979277],["130142","Times土城清水路第3停車場","9","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路50號旁",121.455594,24.981114],["130143","土城莊園停車場","220","141","小型車計時100元;小型車月租8000元;機車計時10元;機車月租500元;","0~24時","新北市土城區莊園街252號B1/1~141號機車位、B2/1~220號汽車位",121.447409,24.981216],["130114","城市車旅土城中華停車場","49","0","小型車計時80元;小型車月租5000元;","0~24時","新北市土城區中華路1段70巷15號旁空地",121.444168,24.988959],["130097","土城醫院停車場","801","540","小型車計時40元;小型車計時20元;機車計次30元;","0~24時","新北市土城區金城路2段6號B1~B3",121.448762,24.976393],["130004","土城區裕生立體停車場","177","0","小型車計時30元;小型車計時40元;小型車月租3500元;身障車月租1850元;","0~24時","新北市土城區裕生路106號",121.446578,24.984536],["130084","土城區中央公園地下停車場","318","459","小型車計時20元;小型車計時30元;小型車月租2700元;身障車月租1450元;機車計次20元;機車月租200元;身障機車月租100元;重型機車計時20元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中央路1段325之1號B1~B4",121.44385,24.98297],["130146","和停有限公司忠義場停車場","34","0","小型車計時80元;小型車月租6000元;","0~24時","新北市土城區忠義路16號旁空地",121.439531,24.965264],["130113","俥萊土城中華場停車場","13","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區中華路1段221號旁空地",121.442002,24.983618],["130147","土城學士停車場","75","22","小型車計時120元;小型車月租1萬元;機車計時20元;機車月租1000元;","0~24時","新北市土城區學士路153號旁空地",121.45131,24.980471],["130148","Times土城清水路第4停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路54號旁",121.455597,24.981156],["130149","宸原實業有限公司學海場停車場","62","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學海街160號斜對面空地",121.447974,24.978943],["130055","土城國民運動中心停車場","50","60","小型車計時20元;小型車月租4000元;機車計次10元;","0~24時","新北市土城區金城路2段247-1號B1",121.455465,24.985286],["130095","土城青福街停車場","43","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區青福街與青和街口東南側空地",121.457875,24.979166],["130138","土城RICH停車場","13","0","小型車月租5000元;","0~24時","新北市土城區金城路1段26號B1/12、16、17號及B2/1~7、9~11號車格位",121.441447,24.969447],["130121","新北高工地下停車場","217","733","小型車計時30元;小型車月租3700元;身障車月租1950元;機車計時10元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區海山路99號B1~B3",121.448783,24.98404],["130150","聚源土城明德場停車場","31","0","小型車計時40元;小型車月租4000元;","0~24時","新北市土城區學海街168號斜對面",121.448571,24.979347],["130093","土城區綜合球場平面停車場","36","0","小型車計時20元;小型車月租3500元;身障車月租1500元;","0~24時","新北市土城區明德路1段與清水路交叉口停車場",121.453665,24.979221]].map(([id,name,car,motor,fee,hours,address,x,y])=>{
+const initialLots=[["130092","俥亭員林平面停車場","15","0","小型車計時30元;","0~24時","新北市土城區中央路2段99號旁",121.44224,24.977787],["130103","土城中央二平面停車場","274","0","小型車計時60元;小型車月租2000元;","0~24時","新北市土城區中央路1段302號對面空地",121.443462,24.982004],["130109","Times土城中央路二段第2停車場","13","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區中央路2段21巷128號旁",121.445774,24.979159],["130011","捷運海山站轉乘停車場","63","99","小型車計時40元;小型車計時20元;小型車月租3500元;機車計次20元;機車月租300元;","0~24時","新北市土城區海山路39號B1",121.449172,24.986984],["130112","Times土城慶樂街停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區慶樂街2-1號旁",121.439555,24.972663],["130115","上源停車場","11","0","小型車計時30元;小型車月租3500元;","0~24時","新北市土城區青和街333號旁",121.457571,24.979944],["130070","金城平面停車場","63","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段與明德路1段交叉口",121.452852,24.979976],["130017","新北市土城區公所行政大樓前廣場停車場","44","74","小型車計時30元;","週一~週五上午8時~下午6時止、國定例假日不開放","新北市土城區金城路1段101號",121.443121,24.972264],["130071","學成公園地下停車場","179","22","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租月租300元;","0~24時","新北市土城區學成路81號B1~B3",121.450967,24.988405],["130072","員和公園地下停車場","53","10","小型車計時20元;小型車月租3500元;身障車月租2000元;機車免費;","0~24時","新北市土城區中央路2段59號B1",121.442987,24.978805],["130081","Times土城興城路停車場","47","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區興城路112號旁",121.44057,24.97141],["130091","Times土城金城路商場停車場","51","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區金城路2段90號",121.453591,24.980626],["130126","晉呈資產管理有限公司明德停車場","50","0","小型車計時100元;小型車月租5000元;","0~24時","新北市土城區明德路2段101號旁空地",121.450934,24.981337],["130132","土城區忠義公園地下停車場","57","0","小型車計時20元;小型車月租2500元;身障車月租1250元;","0~24時","新北市土城區忠義路74號B1、B2",121.440056,24.965244],["130131","Times土城清水路停車場","8","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路82號對面",121.456963,24.98183],["130130","Times土城清水路第2停車場","6","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路99巷9號對面",121.456852,24.982163],["130014","土城區綜合體育場附設停車場","58","0","小型車月租2000元;","0~24時","新北市土城區裕民路193-1號",121.453888,24.987131],["130134","員和青年社會住宅地下停車場","248","0","小型車計時50元;小型車月租2800元;","0~24時","新北市土城區莊園街155號B1~B3",121.448309,24.982455],["130056","土城區莒光四村平面停車場","313","36","小型車計時30元;小型車月租3000元;身障車月租2000元;機車計次10元;機車月租200元;身障機車月租100元;","0~24時","新北市土城區中央路1段189巷口南側",121.446472,24.987083],["130003","土城區員林平面停車場","46","0","小型車計時30元;小型車月租3300元;身障車月租1600元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中正路67巷26號對面",121.444102,24.976513],["130136","土城板院段平面停車場","47","38","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租300元;","0~24時","新北市土城區學府路1段23巷與99巷交叉口",121.457158,24.986563],["130137","新詠明德停車場","38","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段80號旁空地",121.453215,24.98039],["130010","捷運永寧站轉乘停車場","236","436","小型車計時20元;小型車計時10元;小型車月租2500元;身障車計時1250元;機車計次20元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區中央路3段105號",121.435901,24.966484],["130116","宏達經營管理顧問有限公司學士停車場","17","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學士路413號斜對面空地",121.446226,24.977081],["130099","萬應科技金城停車場","30","0","小型車計時30元;小型車月租2000元;","0~24時","新北市土城區金城路1段與學府路交叉口50公尺處",121.445915,24.97523],["130024","中央路加油站收費停車場","26","0","小型車月租5000元;","0~24時","新北市土城區中央路3段83號B1",121.438278,24.968053],["130141","Times土城福祥街停車場","74","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區福祥街39號對面",121.440689,24.979277],["130142","Times土城清水路第3停車場","9","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路50號旁",121.455594,24.981114],["130143","土城莊園停車場","220","141","小型車計時100元;小型車月租8000元;機車計時10元;機車月租500元;","0~24時","新北市土城區莊園街252號B1/1~141號機車位、B2/1~220號汽車位",121.447409,24.981216],["130114","城市車旅土城中華停車場","49","0","小型車計時80元;小型車月租5000元;","0~24時","新北市土城區中華路1段70巷15號旁空地",121.444168,24.988959],["130097","土城醫院停車場","801","540","小型車計時40元;小型車計時20元;機車計次30元;","0~24時","新北市土城區金城路2段6號B1~B3",121.448762,24.976393],["130004","土城區裕生立體停車場","177","0","小型車計時30元;小型車計時40元;小型車月租3500元;身障車月租1850元;","0~24時","新北市土城區裕生路106號",121.446578,24.984536],["130084","土城區中央公園地下停車場","318","459","小型車計時20元;小型車計時30元;小型車月租2700元;身障車月租1450元;機車計次20元;機車月租200元;身障機車月租100元;重型機車計時20元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中央路1段325之1號B1~B4",121.44385,24.98297],["130146","和停有限公司忠義場停車場","34","0","小型車計時80元;小型車月租6000元;","0~24時","新北市土城區忠義路16號旁空地",121.439531,24.965264],["130113","俥萊土城中華場停車場","13","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區中華路1段221號旁空地",121.442002,24.983618],["130147","土城學士停車場","75","22","小型車計時120元;小型車月租1萬元;機車計時20元;機車月租1000元;","0~24時","新北市土城區學士路153號旁空地",121.45131,24.980471],["130148","Times土城清水路第4停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路54號旁",121.455597,24.981156],["130149","宸原實業有限公司學海場停車場","62","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學海街160號斜對面空地",121.447974,24.978943],["130055","土城國民運動中心停車場","50","60","小型車計時20元;小型車月租4000元;機車計次10元;","0~24時","新北市土城區金城路2段247-1號B1",121.455465,24.985286],["130095","土城青福街停車場","43","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區青福街與青和街口東南側空地",121.457875,24.979166],["130138","土城RICH停車場","13","0","小型車月租5000元;","0~24時","新北市土城區金城路1段26號B1/12、16、17號及B2/1~7、9~11號車格位",121.441447,24.969447],["130121","新北高工地下停車場","217","733","小型車計時30元;小型車月租3700元;身障車月租1950元;機車計時10元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區海山路99號B1~B3",121.448783,24.98404],["130150","聚源土城明德場停車場","31","0","小型車計時40元;小型車月租4000元;","0~24時","新北市土城區學海街168號斜對面",121.448571,24.979347],["130093","土城區綜合球場平面停車場","36","0","小型車計時20元;小型車月租3500元;身障車月租1500元;","0~24時","新北市土城區明德路1段與清水路交叉口停車場",121.453665,24.979221]];
+function makeLot([id,name,car,motor,fee,hours,address,x,y]){
   const item=label(name,project([x,y]).setY(27),1.85,'','parking');
   if(name.includes('地下')){
     item.below=true;item.point.y=0;
@@ -1617,13 +1706,14 @@ const lots=[["130092","俥亭員林平面停車場","15","0","小型車計時30�
     volume(item.point.x,item.point.z,70,52,-9,12,0xffbf60);
   }
   return {id,name,car,motor,fee,hours,address,item};
-});
+}
+const lots=initialLots.map(makeLot);
 labels.sort((a,b)=>b.priority-a.priority);
 function renderLots(){
   const q=norm($('lotQuery').value);
   const list=$('lotList');
   list.replaceChildren();
-  const results=lots.filter(l=>(!$('onlyFree').checked||l.free>0)&&norm(l.name+l.address).includes(q));
+  const results=lots.filter(l=>nearby(l.item)&&(!$('onlyFree').checked||l.free>0)&&norm(l.name+l.address).includes(q));
   results.sort((a,b)=>(b.free??-1)-(a.free??-1)||a.name.localeCompare(b.name,'zh-TW'));
   for(const l of results){
     const button=document.createElement('button'),badge=document.createElement('span');
@@ -1647,7 +1737,8 @@ function parseFree(value){
 }
 function applyLots(values,note){
   let open=0,full=0,total=0;
-  for(const l of lots){
+  const localLots=lots.filter(l=>nearby(l.item));
+  for(const l of localLots){
     const n=parseFree(values.get(l.id));
     l.free=n;
     if(n>0){open++;total+=n}else if(n===0)full++;
@@ -1660,40 +1751,142 @@ function applyLots(values,note){
       '以現場公告為準 · 登記位置未必是入口',note].join('\n');
     if(picked===l.item)$('locationInfo').textContent=l.item.info;
   }
-  $('lotSummary').textContent='停車場 '+lots.length+' 場 · 汽車空位 '+(open+full?total:'—')+' 格';
-  $('lotMeta').textContent='有位 '+open+' 場 · 滿位 '+full+' 場 · 無回報 '+(lots.length-open-full)+' 場。僅加總有效回報。'+note;
+  $('lotSummary').textContent='停車場 '+localLots.length+' 場 · 汽車空位 '+(open+full?total:'—')+' 格';
+  $('lotMeta').textContent='有位 '+open+' 場 · 滿位 '+full+' 場 · 無回報 '+(localLots.length-open-full)+' 場。僅加總有效回報。'+note;
   renderLots();arrange();
 }
-const lotsURL='https://data.ntpc.gov.tw/api/datasets/e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?size=1000&page=';
-async function refreshLots(){
-  const values=new Map();
-  let failed=false;
-  for(let page=0;page<6;page++){
-    try{
-      const rows=await data(lotsURL+page);
-      if(!Array.isArray(rows))throw Error('Bad parking feed');
-      for(const row of rows)values.set(String(row.ID).padStart(6,'0'),row.AVAILABLECAR);
-      if(rows.length<1000)break;
-    }catch{failed=true;if(page>=1)break}
-  }
-  const clock=t=>new Date(t).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
-  if(failed||!values.size){
-    try{
-      const snapshot=await data('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json?v='+Math.floor(Date.now()/180000));
-      const t=Date.parse(snapshot.readAt),age=Date.now()-t;
-      if(!Number.isFinite(age)||age>1800000||age< -120000)throw Error('expired');
-      for(const [id,n] of Object.entries(snapshot.spaces))if(!values.has(id))values.set(id,n);
-      applyLots(values,'備援擷取 '+clock(t)+' · 約 '+Math.max(0,Math.floor(age/60000))+' 分鐘前');
-      setTimeout(refreshLots,180000);
-      return;
-    }catch{}
-  }
-  const stamp=new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
-  applyLots(values,failed&&!values.size?'空位讀取失敗，稍後重試':(failed?'部分資料未取得 · ':'')+'讀取於 '+stamp+' · 每 3 分鐘更新');
-  setTimeout(refreshLots,180000);
+// One inventory per city per browser session. Share in-flight downloads across station switches.
+const feeds=new Map();
+function cachedFeed(url,ttl=60000){
+  const prev=feeds.get(url);
+  if(prev&&Date.now()<prev.until)return prev.task;
+  const entry={until:Date.now()+ttl,task:data(url,14000)};
+  feeds.set(url,entry);
+  entry.task.catch(()=>{entry.until=Date.now()+30000});
+  return entry.task;
 }
-applyLots(new Map(),'讀取車位中');
-refreshLots();
+const distanceAt=(z,x,y)=>Math.hypot((x-stops[z][1])*100950,(y-stops[z][2])*111200);
+function nearby(item,z=activeZone){
+  const p=markers[z].position;
+  return Math.hypot(item.point.x-p.x,item.point.z-p.z)<=800;
+}
+let roadPaths=[],serviceTimer,serviceVersion=0;
+const parkingIDs=new Set(lots.map(l=>l.id));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)stationServices(activeZone)});
+function stationServices(z){
+  const version=++serviceVersion;
+  clearTimeout(serviceTimer);
+  const station=stops[z][0];
+  $('coverage').textContent=station+'站周圍 800 公尺 · 社區清冊限土城';
+  $('flow').textContent='讀取附近車流偵測器…';
+  refreshRoads(z);
+  renderStations();reportLots();
+  serviceTimer=setTimeout(async()=>{
+    if(!document.hidden){
+      trafficNear(z,version);
+      loadParking(z,version);
+      try{
+        const rows=await stations(z);
+        if(version!==serviceVersion)return;
+        for(const r of rows)if(!statusMap.has(r.id)||statusMap.get(r.id).timestamp<=r.timestamp)statusMap.set(r.id,r);
+      }catch{}
+      if(version===serviceVersion)renderStations();
+    }
+    if(version===serviceVersion)serviceTimer=setTimeout(()=>stationServices(z),60000);
+  },220);
+}
+const apiBase='https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/';
+async function trafficNear(z,version){
+  const all=await Promise.allSettled(['Taipei','NewTaipei'].map(async city=>{
+    const meta=await cachedFeed(apiBase+'VD/City/'+city+'?$format=JSON',86400000);
+    const sensors=(meta.VDs||meta).map(v=>({...v,d:distanceAt(z,+v.PositionLon,+v.PositionLat)}))
+      .filter(v=>v.d<=800).sort((a,b)=>a.d-b.d);
+    if(!sensors.length||version!==serviceVersion)return null;
+    const v=sensors[0];
+    const live=await cachedFeed(apiBase+'Live/VD/City/'+city+'/'+encodeURIComponent(v.VDID)+'?$format=JSON',120000);
+    const row=(live.VDLives||live)[0],time=Date.parse(row?.DataCollectTime);
+    if(!row||Number(row.Status)!==0||!Number.isFinite(time)||Math.abs(Date.now()-time)>600000)return null;
+    const lanes=row.LinkFlows.flatMap(l=>l.Lanes);
+    const volumes=lanes.flatMap(l=>l.Vehicles||[]).map(v=>v.Volume).filter(v=>Number.isFinite(v)&&v>=0);
+    const speeds=lanes.map(l=>l.Speed).filter(v=>Number.isFinite(v)&&v>0&&v<200);
+    if(!volumes.length&&!speeds.length)return null;
+    return {d:v.d,text:[v.RoadName||v.VDID,Math.round(v.d)+' m',volumes.length?'本期 '+volumes.reduce((a,b)=>a+b,0)+' 輛':'',speeds.length?'車道均速 '+Math.round(speeds.reduce((a,b)=>a+b,0)/speeds.length)+' km/h':'',new Date(time).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'})].filter(Boolean).join(' · ')};
+  }));
+  if(version!==serviceVersion)return;
+  const best=all.map(r=>r.value).filter(Boolean).sort((a,b)=>a.d-b.d)[0];
+  $('flow').textContent=(best?'TDX 偵測器 · '+best.text:all.some(r=>r.status==='rejected')?'TDX 即時車流未取得':'附近無有效偵測回報')+(flatOnly?'':'。地圖車輛為模擬。');
+}
+// Inverse TWD97 / TM2 zone 121, GRS80.
+function lonlat(x,y){
+  if(x>120&&x<123&&y>23&&y<26)return [x,y];
+  if(!(x>100000&&x<400000&&y>2500000&&y<2900000))return [NaN,NaN];
+  const a=6378137,e=.0066943800229,k=.9999,u=y/(k*a*(1-e/4-3*e**2/64-5*e**3/256));
+  const t=(1-Math.sqrt(1-e))/(1+Math.sqrt(1-e));
+  const p=u+(1.5*t-27*t**3/32)*Math.sin(2*u)+21*t*t/16*Math.sin(4*u)+151*t**3/96*Math.sin(6*u);
+  const n=a/Math.sqrt(1-e*Math.sin(p)**2),d=(x-250000)/(n*k),b=Math.tan(p)**2,c=e/(1-e)*Math.cos(p)**2;
+  return [121+(d-(1+2*b+c)*d**3/6)/Math.cos(p)*180/Math.PI,(p-Math.tan(p)*(1+c)*(d*d/2-(5+3*b+10*c-4*c*c-9*e/(1-e))*d**4/24))*180/Math.PI];
+}
+const ntBase='https://data.ntpc.gov.tw/api/datasets/',tpBase='https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_';
+async function paged(id,ttl){
+  const out=[];
+  for(let page=0;page<10;page++){
+    const rows=await cachedFeed(ntBase+id+'/json?size=1000&page='+page,ttl);
+    if(!Array.isArray(rows))throw Error('Invalid inventory');
+    out.push(...rows);
+    if(rows.length<1000)break;
+  }
+  return out;
+}
+const vacancy=new Map();
+function reportLots(){
+  const now=Date.now(),values=new Map();
+  for(const [key,r] of vacancy)if(now-r.time<600000)values.set(key,r.n);
+  applyLots(values,'雙北開放資料 · 逾 10 分鐘不列入統計');
+}
+async function loadParking(z,version){
+  const jobs=[
+    paged('b1464ef0-9c7c-4a6f-abf7-6bdf32847e68',86400000),
+    cachedFeed(tpBase+'alldesc.json',86400000),
+    paged('e09b35a5-a738-48cc-b0f5-570b67ad9c78',180000),
+    cachedFeed(tpBase+'allavailable.json',180000)
+  ];
+  await Promise.allSettled(jobs.map(async(job,i)=>{
+    let raw,stamp=Date.now();
+    try{raw=await job}catch{
+      if(i!==2)return;
+      const backup=await cachedFeed('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json',180000);
+      raw=Object.entries(backup.spaces).map(([ID,AVAILABLECAR])=>({ID,AVAILABLECAR}));
+      stamp=Date.parse(backup.readAt);
+    }
+    if(version!==serviceVersion)return;
+    const tp=i%2===1;
+    if(tp&&raw.data?.UPDATETIME){
+      const date=raw.data.UPDATETIME.replaceAll('/','-').replace(' ','T');
+      stamp=Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(date)?date:date+'+08:00');
+    }
+    for(const r of tp?raw.data.park:raw){
+      const id=tp?'T'+r.id:String(r.ID).padStart(6,'0');
+      if(i>1){
+        const n=parseFree(tp?r.availablecar:r.AVAILABLECAR);
+        if(n!==null&&Math.abs(Date.now()-stamp)<600000)vacancy.set(id,{time:stamp,n});
+        else vacancy.delete(id);
+        continue;
+      }
+      if(parkingIDs.has(id))continue;
+      const [x,y]=lonlat(+(tp?r.tw97x:r.TW97X),+(tp?r.tw97y:r.TW97Y));
+      if(!(distanceAt(z,x,y)<=800))continue;
+      const name=tp?r.name:r.NAME;
+      if(!name)continue;
+      lots.push(makeLot([id,name,r.totalcar??r.TOTALCAR??'—',r.totalmotor??r.TOTALMOTOR??'—',r.payex||r.PAYEX||'依現場公告',r.serviceTime||r.SERVICETIME||'',r.address||r.ADDRESS||'',x,y]));
+      parkingIDs.add(id);
+    }
+    reportLots();
+  }));
+}
+
+function refreshRoads(z){
+  roadPaths=paths.filter(({a})=>Math.hypot(a.x-markers[z].position.x,a.z-markers[z].position.z)<850);
+}
 function setDepth(value){
   if(value===underground)return;
   dissolve();clearInfo();picked=null;underground=value;updateSigns();
