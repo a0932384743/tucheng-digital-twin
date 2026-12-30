@@ -838,15 +838,24 @@ function drawBrand(s,ctx,texture,mesh){
   if(!brand)return;
   const [,file,color]=brand;
   if(!brandImages.has(file)){
-    const img=new Image();
-    img.crossOrigin='anonymous';
-    img.referrerPolicy='no-referrer';
-    img.src='https://upload.wikimedia.org/wikipedia/commons/'+file;
-    brandImages.set(file,img.decode().then(()=>img).catch(()=>null));
+    brandImages.set(file,(async()=>{
+      const res=await fetch('https://upload.wikimedia.org/wikipedia/commons/'+file,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+      if(!res.ok)return null;
+      const url=URL.createObjectURL(await res.blob());
+      try{
+        const img=new Image();img.src=url;await img.decode();
+        const clean=document.createElement('canvas');
+        clean.width=512;clean.height=Math.round(512*img.naturalHeight/img.naturalWidth);
+        const pen=clean.getContext('2d');
+        pen.drawImage(img,0,0,clean.width,clean.height);
+        pen.getImageData(0,0,1,1);
+        return clean;
+      }finally{URL.revokeObjectURL(url)}
+    })().catch(()=>null));
   }
   brandImages.get(file).then(img=>{
     if(!img||visibleSigns.get(s)!==mesh)return;
-    const ratio=img.naturalWidth/img.naturalHeight,wide=ratio>2;
+    const ratio=img.width/img.height,wide=ratio>2;
     const stretch=512*s.h/(112*s.w);
     const w=Math.min(wide?480:130,96*ratio*stretch),h=w/(ratio*stretch);
     ctx.fillStyle=color;ctx.fillRect(0,0,512,112);
