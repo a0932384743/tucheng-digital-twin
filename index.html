@@ -112,17 +112,12 @@ body.below #signalMap,body.below #signalAlert{display:none}
 @media(max-height:530px){#pad{grid-template-columns:repeat(3,34px);bottom:6px}#pad button{height:32px}#depthNote{bottom:168px}aside{max-width:calc(100vw - 156px);max-height:63vh}}
 #fold{position:fixed;top:24px;left:278px;z-index:9;width:42px;height:38px;padding:0;background:#13344d;border:1px solid #45829a;font-size:19px;color:#89f4df}
 #fold[aria-expanded=false]{left:16px;width:auto;padding:0 14px;font-size:14px}
-#shortFlow{position:fixed;left:16px;top:69px;z-index:5;padding:7px 10px;background:#081c30ee;border-radius:8px;pointer-events:none;font-size:13px}
 #filters{padding-top:21px}
 #filters>small:first-child{font-size:10px}
-#trafficCard{margin:9px 0 10px;background:#102841;padding:10px 12px;border-radius:10px;border:1px solid #294961}
-#trafficCard p{font-size:12px;line-height:1.55;white-space:pre-line;margin:5px 0;color:#d6e9f5}
-#trafficCard small,#buildingStats{font-size:11px;color:#a9bfd1;line-height:1.5}
-.trafficState{font-size:16px;font-weight:700;color:#c1d2e4}
-.trafficState.free{color:#6ceace}.trafficState.slow{color:#ffd06f}.trafficState.jam{color:#ff8789}
+#buildingStats{font-size:11px;color:#a9bfd1;line-height:1.5}
 #names .streetName{pointer-events:none;letter-spacing:.09em;font-weight:650;font-size:12px;background:#102438cc;border:1px solid #c0dcf555;color:#fff;padding:1px 6px;border-radius:4px;text-shadow:0 1px 2px #00152f}
-#filters[hidden],#shortFlow[hidden]{display:none}
-@media(max-width:600px){#fold{top:11px;left:min(260px,calc(100vw - 85px))}#shortFlow{top:56px}#filters>small:first-child{font-size:9px}}
+#filters[hidden]{display:none}
+@media(max-width:600px){#fold{top:11px;left:min(260px,calc(100vw - 85px))}#filters>small:first-child{font-size:9px}}
 </style>
 <nav id="pad" aria-label="地圖操作">
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
@@ -132,10 +127,9 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
 <section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
 <button id="fold" aria-expanded="true" aria-controls="filters" title="收合篩選" aria-label="收合篩選">‹</button>
-<div id="shortFlow" hidden></div>
 <aside id="filters"><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
 <div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="全站 PV 計數" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
-<div id="trafficCard" aria-live="polite"><div id="flowState" class="trafficState">讀取路況中</div><p id="flow"></p><small>近站單點均速估算 · 非官方分級<br>低於 15 壅塞 · 15 至未滿 30 緩慢 · 30 以上順暢（km/h）</small></div>
+<div style="margin:10px 0;font-size:13px"><label><input type="checkbox" id="roadFlow" style="width:auto" checked> 模擬路況</label>　<span style="color:#ffab36">━ 緩慢</span>　<span style="color:#ff5962">━ 壅塞</span><br><small>順暢路段維持原色 · 非即時交通資訊</small></div>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
 <select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
 <button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
@@ -232,6 +226,10 @@ function canvasRenderer(){
         if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
         for(const feature of rows)path(...feature)
       }
+      if(flowLayer.visible)for(const [z,rows] of flatRows){
+        if(markers[z].position.distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
+        for(const feature of rows.highlights||[])path(...feature);
+      }
       for(const {position:p} of markers){
         v.copy(p).project(camera);if(Math.abs(v.z)>1)continue;
         ctx.fillStyle='#32eaca';ctx.beginPath();ctx.arc((v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2,6,0,Math.PI*2);ctx.fill()
@@ -289,9 +287,26 @@ const surface=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide});
 const asphalt=surface(0x38516a),curb=surface(0x628298),mark=surface(0xecd595);
 const roofInk=new T.LineBasicMaterial({color:0x89b8cc,transparent:true,opacity:.68});
 const parkInk=new T.LineBasicMaterial({color:0x91ecaf});
+// A repeatable scenario per OSM way, shared by both renderers and the car animation.
+function modelSpeed(tags,key){
+  if(!/^(trunk|primary|secondary|tertiary|unclassified|residential)$/.test(tags.highway)||tags.tunnel==='yes'||+tags.layer<0)return 43;
+  let seed=2166136261;
+  for(const ch of String(key))seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+  const demand=(seed>>>0)%100;
+  const limit=/^(residential|unclassified)$/.test(tags.highway)?12:38;
+  return demand<limit/3?9:demand<limit?22:43;
+}
+function roadTint(speed){return speed<15?'#ff414f':speed<30?'#ff981c':null}
+const flowLayer=new T.Group(),slowStrip=[],jamStrip=[];
+scene.add(flowLayer);
+const slowMat=surface(roadTint(22)),jamMat=surface(roadTint(9));
+$('roadFlow').onchange=()=>{
+  flowLayer.visible=$('roadFlow').checked;
+  renderer.invalidate?.();
+};
 const shells=[],pavement=[],stripes=[],outlines=[],parkLines=[];
 function flushMap(){
-  for(const [values,mat,group,lines] of [[shells,curb,scene],[pavement,asphalt,scene],[stripes,mark,scene],[outlines,roofInk,scene,true],[parkLines,parkInk,greenLayer,true]]){
+  for(const [values,mat,group,lines] of [[shells,curb,scene],[pavement,asphalt,scene],[slowStrip,slowMat,flowLayer],[jamStrip,jamMat,flowLayer],[stripes,mark,scene],[outlines,roofInk,scene,true],[parkLines,parkInk,greenLayer,true]]){
     if(!values.length)continue;
     const geom=new T.BufferGeometry();
     geom.setAttribute('position',new T.Float32BufferAttribute(values,3));
@@ -311,7 +326,7 @@ function footprint(ring,holes=[]){
   return shape;
 }
 // Join offset strips at each original bend, limiting spikes on sharp turns.
-function streetMesh(points,tags){
+function streetMesh(points,tags,speed){
   const pts=points.filter((v,i)=>!i||v.distanceTo(points[i-1])>.05);
   if(pts.length<2)return;
   const cls=tags.highway,major=['primary','secondary','tertiary','trunk'].includes(cls);
@@ -334,6 +349,7 @@ function streetMesh(points,tags){
     reserveRoad(a,b,width);
     if(width>3)quad(shells,a,b,offsets[i],offsets[i+1],width/2+(major?1.35:.48),.67);
     quad(pavement,a,b,offsets[i],offsets[i+1],width/2,.82);
+    if(roadTint(speed))quad(speed<15?jamStrip:slowStrip,a,b,offsets[i],offsets[i+1],Math.min(2.4,width*.32),.89);
     if(major&&length>17&&tags.oneway!=='yes'){
       for(let d=6;d+4<length-5;d+=9)quad(stripes,a.clone().lerp(b,d/length),a.clone().lerp(b,(d+4)/length),normals[i],normals[i],.19,.95);
     }
@@ -863,7 +879,7 @@ function arrange(){
     mark.material.depthTest=mark.children[0].material.depthTest=streetView;
     mark.position.y=streetView ? .9 : 0;
   }
-  const occupied=[],panel=($('filters').hidden?$('shortFlow'):$('filters')).getBoundingClientRect();
+  const occupied=[],panel=($('filters').hidden?$('fold'):$('filters')).getBoundingClientRect();
   let streetsPlaced=false;
   for(const item of picked?[picked,...labels.filter(l=>l!==picked)]:labels){
     const {point,el,priority,kind}=item;
@@ -1156,13 +1172,14 @@ function landmarkView(){
   movement={from:camera.position.clone(),start:controls.target.clone(),target,end,t:performance.now(),duration:680};
 }
 
-function draw(height,points,tags={},holes=[],tower=false){
+function draw(height,points,tags={},holes=[],tower=false,key){
   if(!height){
-    streetMesh(points,tags);
+    const speed=modelSpeed(tags,key);
+    streetMesh(points,tags,speed);
     if(['footway','cycleway','path','service'].includes(tags.highway))return;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],length=a.distanceTo(b);
-      if(length>45) paths.push({a,b,length});
+      if(length>45) paths.push({a,b,length,speed});
     }
     return;
   }
@@ -1577,7 +1594,7 @@ async function loadZone(z){
       if(flatOnly){
         const points=pts=>pts.map(([x,y])=>[(x-121.4443)*100950,(24.9731-y)*111200]);
         const features=areas.map(a=>[points(a.points),'#276954',null,0]);
-        for(const [h,pts,tags,holes=[]] of rows){
+        for(const [h,pts,tags,holes=[],key] of rows){
           if(h){
             if(tags.location==='underground'||+tags.level<0||+tags.layer<0)continue;
             if(taipei101Row(tags,pts)){
@@ -1592,7 +1609,12 @@ async function loadZone(z){
             features.push([points(pts),h>=80?'#7199aa':h>=24?'#547990':'#415f79','#85a4b8',.65,holes.map(points)]);
             const name=tags['name:zh']||tags.name;
             if(name)label(name,project(pts[0]),1.5,name+' · '+Number(h.toFixed(1))+' m · '+buildingSize(tags).source);
-          }else features.push([points(pts),null,'#8ca1ae',/primary|trunk|secondary/.test(tags.highway)?4:1.5]);
+          }else{
+            const line=points(pts),width=/primary|trunk|secondary/.test(tags.highway)?4:1.5;
+            features.push([line,null,'#8ca1ae',width]);
+            const tint=roadTint(modelSpeed(tags,key));
+            if(tint)(features.highlights??=[]).push([line,null,tint,Math.max(2.5,width-1)]);
+          }
         }
         for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
         flatRows.set(z,features);loaded.add(z);renderer.invalidate();
@@ -1607,7 +1629,7 @@ async function loadZone(z){
         if(drawn.has(key))continue;
         processed++;
         const prev=houses.length;
-        draw(h,pts.map(project),tags,holes,key==='landmark101');
+        draw(h,pts.map(project),tags,holes,key==='landmark101',key);
         if(houses.length>prev){
           const geo=houses.at(-1).geometry;
           const tileId=Math.floor(geo.boundingBox.min.x/220)+','+Math.floor(geo.boundingBox.min.z/220);
@@ -1817,8 +1839,8 @@ renderer.setAnimationLoop(ms=>{
   const count=Math.min(roadPaths.length,160);
   for(const mesh of cars.children)mesh.count=count;
   for(let i=0;cars.visible && i<count;i++){
-    const {a,b,length}=roadPaths[Math.floor(i*roadPaths.length/count)];
-    dummy.position.lerpVectors(a,b,(ms*.012/length+i*.618)%1);
+    const {a,b,length,speed}=roadPaths[Math.floor(i*roadPaths.length/count)];
+    dummy.position.lerpVectors(a,b,(ms*speed/3600/length+i*.618)%1);
     dummy.position.y=.92;
     dummy.scale.setScalar(1.42);
     dummy.rotation.y=Math.atan2(a.z-b.z,b.x-a.x);
@@ -1978,14 +2000,13 @@ function stationServices(z){
   const station=stops[z][0];
   $('coverage').textContent=station+'站周圍 800 公尺 · 社區清冊限土城';
   if($('coverage').dataset.zone!==String(z)){
-    $('coverage').dataset.zone=z;paintTraffic(null,'讀取附近車流偵測器…');
+    $('coverage').dataset.zone=z;
     $('buildingStats').textContent=buildingStats.get(z)||'';
   }
   refreshRoads(z);
   renderStations();reportLots();
   serviceTimer=setTimeout(async()=>{
     if(!document.hidden){
-      trafficNear(z,version);
       loadParking(z,version);
       try{
         const rows=await stations(z);
@@ -1996,59 +2017,6 @@ function stationServices(z){
     }
     if(version===serviceVersion)serviceTimer=setTimeout(()=>stationServices(z),60000);
   },220);
-}
-const apiBase='https://tdx.transportdata.tw/api/basic/v2/Road/Traffic/';
-function trafficLevel(speed){
-  if(!Number.isFinite(speed))return ['資料不足','unknown'];
-  if(speed<15)return ['壅塞','jam'];
-  if(speed<30)return ['緩慢','slow'];
-  return ['順暢','free'];
-}
-function trafficSummary(lanes){
-  let volume=0,known=false,weighted=0,weight=0;
-  const samples=[];
-  for(const lane of lanes){
-    const counts=(lane.Vehicles||[]).map(v=>v.Volume).filter(v=>Number.isFinite(v)&&v>=0);
-    const n=counts.reduce((a,b)=>a+b,0);
-    volume+=n;known||=counts.length>0;
-    const v=lane.Speed;
-    if(!Number.isFinite(v)||v<0||v>=200||v===0&&!n||counts.length&&!n)continue;
-    samples.push(v);
-    if(n){weighted+=v*n;weight+=n}
-  }
-  const speed=weight?weighted/weight:samples.length?samples.reduce((a,b)=>a+b,0)/samples.length:null;
-  return {speed:speed===null?null:Math.round(speed*10)/10,count:known?volume:null};
-}
-function paintTraffic(best,reason){
-  const [state,kind]=trafficLevel(best?.speed);
-  const speed=best?.speed==null?'':best.speed+' km/h';
-  $('flow').textContent=best?'TDX · '+best.name+' · 距站 '+Math.round(best.d)+' m · '+best.time+'\n'+
-    (best.count===null?'車流量未回報':'本期 '+best.count+' 輛')+(flatOnly?'':' · 地圖車輛為模擬'):reason;
-  $('flowState').textContent=[state,speed].filter(Boolean).join('　');
-  $('shortFlow').textContent=(best?best.name+' · ':'')+state+' '+speed;
-  for(const id of ['flowState','shortFlow'])$(id).className='trafficState '+kind;
-}
-async function trafficNear(z,version){
-  const all=await Promise.allSettled(['Taipei','NewTaipei'].map(async city=>{
-    const meta=await cachedFeed(apiBase+'VD/City/'+city+'?$format=JSON',86400000);
-    const sensors=(meta.VDs||meta).map(v=>({...v,d:distanceAt(z,+v.PositionLon,+v.PositionLat)}))
-      .filter(v=>v.d<=800).sort((a,b)=>a.d-b.d);
-    let fallback=null;
-    for(const v of sensors.slice(0,3)){
-      if(version!==serviceVersion)return null;
-      const live=await cachedFeed(apiBase+'Live/VD/City/'+city+'/'+encodeURIComponent(v.VDID)+'?$format=JSON',120000);
-      const row=(live.VDLives||live)[0],time=Date.parse(row?.DataCollectTime);
-      if(!row||Number(row.Status)!==0||!Number.isFinite(time)||time>Date.now()+120000||Date.now()-time>600000)continue;
-      const stats=trafficSummary((row.LinkFlows||[]).flatMap(l=>l.Lanes||[]));
-      const report={...stats,d:v.d,name:v.RoadName||v.VDID,time:new Date(time).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'})};
-      if(stats.speed!==null)return report;
-      if(stats.count!==null)fallback??=report;
-    }
-    return fallback;
-  }));
-  if(version!==serviceVersion)return;
-  const best=all.map(r=>r.value).filter(Boolean).sort((a,b)=>Number(a.speed===null)-Number(b.speed===null)||a.d-b.d)[0];
-  paintTraffic(best,all.some(r=>r.status==='rejected')?'TDX 即時車流未取得':'800 公尺內無有效偵測回報');
 }
 // Inverse TWD97 / TM2 zone 121, GRS80.
 function lonlat(x,y){
@@ -2179,7 +2147,7 @@ $('view101').onclick=()=>{
 };
 function toggleFilters(folded){
   $('filters').hidden=folded;
-  $('shortFlow').hidden=!folded;
+
   const b=$('fold');
   b.textContent=folded?'☰  篩選':'‹';
   b.title=folded?'展開篩選':'收合篩選';
