@@ -14,36 +14,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - name: Read public New Taipei parking data
+      - name: Read Taipei and New Taipei parking feeds
         run: |
           python3 - <<'PY'
-          import datetime, json, time, urllib.request
-          url = 'https://data.ntpc.gov.tw/api/datasets/e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?page={}&size=1000'
-          values = {}
-          for page in range(6):
+          import datetime,json,urllib.request,time
+          utc=datetime.timezone.utc
+          now=lambda:datetime.datetime.now(utc)
+          def read(url):
               for attempt in range(3):
                   try:
-                      with urllib.request.urlopen(url.format(page),timeout=10) as response:
-                          rows = json.load(response)
-                      if not isinstance(rows,list):
-                          raise ValueError('Expected an array')
-                      break
-                  except Exception:
-                      if attempt == 2:
-                          raise
+                      with urllib.request.urlopen(url,timeout=12) as res:
+                          return json.loads(res.read().decode('utf-8-sig'))
+                  except Exception as e:
+                      print('Feed unavailable',str(e)[:90])
+                      if attempt==2:raise
                       time.sleep(2)
-              for row in rows:
-                  key = str(row['ID']).zfill(6)
-                  value = str(row.get('AVAILABLECAR','')).strip()
-                  if key.isdigit() and key.startswith('13') and value.isdigit():
-                      values[key] = int(value)
-              if len(rows) < 1000:
-                  break
-          if not values:
-              raise ValueError('No valid parking data')
-          print(len(values),'valid Tucheng reports')
+
+          values={}
+          times={}
+          try:
+              for page in range(10):
+                  rows=read('https://data.ntpc.gov.tw/api/datasets/e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?page=%d&size=1000'%page)
+                  for row in rows:
+                      key=str(row['ID']).strip().zfill(6)
+                      n=str(row.get('AVAILABLECAR','')).strip()
+                      if key.isdigit() and n.isdigit():values[key]=int(n)
+                  if len(rows)<1000:break
+          except Exception as exc:
+              print('New Taipei partial',str(exc)[:120])
+          times['nt']=now().isoformat()
+          print('New Taipei',len(values))
+          try:
+              src=read('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.json')['data']
+              stamp=str(src['UPDATETIME']).strip().replace('/','-')
+              print('Taipei feed stamp',stamp)
+              dt=datetime.datetime.fromisoformat(stamp)
+              if dt.tzinfo is None:dt=dt.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8)))
+              times['tp']=dt.isoformat()
+              for row in src['park']:
+                  n=str(row.get('availablecar','')).strip()
+                  if n.isdigit():values['T'+str(row['id']).strip()]=int(n)
+          except Exception as exc:
+              print('Taipei unavailable',str(exc)[:120])
+          print('Taipei',sum(k.startswith('T') for k in values))
+          if not values:raise ValueError('No valid parking data')
           with open('parking.json','w') as out:
-              json.dump(dict(readAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),spaces=values),out)
+              json.dump(dict(readAt=now().isoformat(),times=times,spaces=values),out,separators=(',',':'))
           PY
       - name: Update isolated data branch
         env:
