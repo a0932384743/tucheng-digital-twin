@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>土城 • 移動觀測</title>
+<title>土城至板橋 • 移動觀測</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081526;color:#e3f5ff;font:14px system-ui}
 canvas{display:block}aside,footer{position:fixed;left:20px;padding:18px;background:#09182af2;border:1px solid #304963;border-radius:16px;max-width:calc(100% - 40px)}
@@ -55,12 +55,49 @@ aside,footer{z-index:3}
 #lotPanel label{font-size:12px}
 #locationInfo{max-height:23vh;overflow:auto}
 #tip{max-height:60vh;overflow:hidden}
-</style><div id="names"></div><div id="tip" hidden></div>
-<aside><small>NEW TAIPEI　/　MOBILITY</small><h1>土城・移動觀測</h1>
+#route{display:grid;grid-template-columns:1fr 1fr 1.48fr 1fr 1fr;gap:3px;margin:12px 0}
+#route button{padding:7px 0;font-size:13px;white-space:nowrap;border-radius:7px;border-top:3px solid #449ff8}
+#route small{display:block;color:#9accff;font:10px monospace;margin-bottom:4px}
+#route [aria-pressed=true]{background:#175cad;border-color:#8edfff;color:white}
+#coverage{font-size:11px;color:#a4c4dc;margin:6px 0}
+#source{font-size:12px;margin:8px 0}
+#day{background:#132b44;color:#e1f5ff;border:1px solid #47718c;padding:7px;border-radius:8px}
+#sunTime,#sigCount{margin:6px 0;font-size:11px;color:#bfdbed}
+#signals[aria-pressed=true]{border-color:#f0b762;color:#ffd999}
+#sigBar{display:flex;align-items:center;gap:9px;margin:9px 0 0;font-size:12px}
+#simulate{width:auto;vertical-align:middle}
+#signalMap{position:fixed;inset:0;pointer-events:none;z-index:2}
+.signal{position:absolute;top:0;left:0;border:1px solid #abc1d3;border-radius:5px;background:#0a1423;box-shadow:0 1px 5px #0006;padding:2px 3px;pointer-events:auto}
+.signal i{display:block;width:6px;height:6px;border-radius:50%;margin:1px 0;background:#ff6464}
+.signal i:nth-child(2){background:#ffd655}
+.signal i:nth-child(3){background:#51e794}
+.signal:after{content:"";position:absolute;left:5px;top:100%;height:5px;width:2px;background:#bccdda}
+.demo .signal i{animation:stopLight 12s steps(1,end) var(--delay) infinite}
+.demo .signal i:nth-child(2){animation-name:waitLight}
+.demo .signal i:nth-child(3){animation-name:goLight}
+@keyframes stopLight{0%{opacity:1}50%{opacity:.16}}
+@keyframes waitLight{0%{opacity:.16}88%{opacity:1}}
+@keyframes goLight{0%,88%{opacity:.16}50%{opacity:1}}
+#signalAlert{position:fixed;right:10px;bottom:8px;z-index:6;padding:6px 10px;background:#552309;color:#ffe4ac;border-radius:7px;font-size:12px}
+@media(prefers-reduced-motion:reduce){.demo .signal i{animation:none}}
+#geoDot{position:fixed;width:17px;height:17px;transform:translate(-50%,-50%);border-radius:50%;background:#1475fa;border:3px solid white;box-shadow:0 0 0 6px #238eff55,0 2px 8px #02152799;z-index:3;pointer-events:none}
+aside{z-index:4}
+#locate{background:#165c9d;color:white}
+#geoBar{margin:8px 0;display:flex;gap:5px}
+#geoBar button{padding:6px 9px}
+#geoText,#geoReadout,#mapCenter{font-size:12px;line-height:1.6;white-space:pre-line;font-variant-numeric:tabular-nums}
+#geoReadout{color:#70f0cf;user-select:all}
+#mapCenter{color:#adc4d9;user-select:all}
+</style><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
+<aside><small>NEW TAIPEI　/　MOBILITY</small><h1>土城 — 板橋</h1>
 <p id="source">載入圖資中，請確認網路與 WebGL</p>
-<button id="day">日景</button> <button id="reset">土城站</button> <button id="sea">海山站</button> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
+<select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
+<p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
+<div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
+<div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
+<div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
-<div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
+<p id="coverage">社區、停車場限土城原觀測區 · YouBike 為沿線合計</p><div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
 <input id="lookup" placeholder="搜尋社區、建築、停車場或門牌" aria-label="搜尋社區、建築、停車場或門牌"><div id="matches"></div><p id="locationInfo"></p>
 <details id="lotPanel"><summary id="lotSummary">停車場</summary>
 <input id="lotQuery" aria-label="搜尋停車場" placeholder="輸入停車場或路名">
@@ -98,7 +135,7 @@ function focusAt(x=0,z=0,d=850){
   camera.position.set(x+d*.42,d,z+d*.76);
   controls.update();
 }
-$('reset').onclick=()=>focusAt();
+
 focusAt();
 scene.background=new T.Color(0x081526);
 scene.add(new T.HemisphereLight(0xffffff,0x5377ac,1.6));
@@ -107,7 +144,7 @@ sun.position.set(4,6,2);
 scene.add(sun);
 const project=([lon,lat])=>new T.Vector3((lon-121.4443)*100950,1,(24.9731-lat)*111200);
 const buildings=new T.MeshStandardMaterial({color:0x395979});
-const terrain=new T.Mesh(new T.PlaneGeometry(14000,14000),new T.MeshBasicMaterial({color:0x0d2031}));
+const terrain=new T.Mesh(new T.PlaneGeometry(20000,20000),new T.MeshBasicMaterial({color:0x0d2031}));
 terrain.rotation.x=-Math.PI/2;
 terrain.position.y=-.08;
 scene.add(terrain);
@@ -305,7 +342,7 @@ $('green').onclick=()=>{
   $('green').setAttribute('aria-pressed',String(on));
 };
 function plant(areas){
-  const picker=$('parks'), targets=[], trees=[];
+  const picker=$('parks'), targets=parksAll, trees=[];
   let seed=1701;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   for(const {kind,name,points,holes} of areas){
@@ -342,7 +379,8 @@ function plant(areas){
   }
   if(trees.length)grove(trees,random);
   reserved.clear();
-  picker.replaceChildren(new Option('綠地 '+areas.length+' 處 · 選擇公園',''));
+  totalParks+=areas.length;
+  picker.replaceChildren(new Option('綠地 '+totalParks+' 處 · 選擇公園',''));
   targets.sort((a,b)=>a.name.localeCompare(b.name,'zh-TW'));
   targets.forEach(({name},i)=>picker.add(new Option(name,String(i))));
   picker.disabled=!targets.length;
@@ -356,9 +394,30 @@ function plant(areas){
     picker.value='';
   };
 }
+// Approximate solar horizon at the midpoint of the BL03–BL07 corridor (UTC+8).
+function solarClock(ms){
+  const local=new Date(ms+8*3600000),year=local.getUTCFullYear();
+  const day=Math.floor((local.getTime()-Date.UTC(year,0,1))/86400000);
+  const gamma=2*Math.PI*day/((Date.UTC(year+1,0,1)-Date.UTC(year,0,1))/86400000);
+  const c=Math.cos,s=Math.sin,rad=Math.PI/180,lat=25*rad;
+  const eq=229.18*(.000075+.001868*c(gamma)-.032077*s(gamma)-.014615*c(2*gamma)-.040849*s(2*gamma));
+  const decl=.006918-.399912*c(gamma)+.070257*s(gamma)-.006758*c(2*gamma)+.000907*s(2*gamma)-.002697*c(3*gamma)+.00148*s(3*gamma);
+  const noon=720-4*(121.453-120)-eq;
+  const half=4*Math.acos((c(90.833*rad)-s(lat)*s(decl))/(c(lat)*c(decl)))/rad;
+  const now=local.getUTCHours()*60+local.getUTCMinutes(),rise=Math.round(noon-half),set=Math.round(noon+half);
+  return {now,rise,set,day:now>=rise&&now<set};
+}
+function clockText(t){
+  return [Math.floor(t/60),t%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
 let daytime=false;
-$('day').onclick=()=>{
-  daytime=!daytime;
+function syncLight(){
+  const {now,rise,set,day}=solarClock(Date.now()),mode=$('day').value;
+  daytime=mode==='auto'?day:mode==='day';
+  $('sunTime').textContent='新北 '+clockText(now)+' · '+(daytime?'日景':'夜景')+'　日出約 '+clockText(rise)+'／日落約 '+clockText(set);
+  const phase=mode==='auto'&&daytime?Math.PI*(now-rise)/(set-rise):Math.PI*.32;
+  sun.position.set(7*Math.cos(phase),2+6*Math.sin(phase),3);
+  sun.color.set(daytime&&Math.sin(phase)<.30?0xffca92:0xdafaff);
   scene.background.set(daytime?0xd4e6ef:0x081526);
   buildings.color.set(daytime?0x9badbd:0x395979);
   asphalt.color.set(daytime?0x738699:0x38516a);
@@ -369,8 +428,11 @@ $('day').onclick=()=>{
   lampMat.color.set(daytime?0x749bab:0xffd28c);
   (daytime?[0x94ce76,0xb6d587,0x508d60]:[0x418b68,0x729a63,0x215f52]).forEach((c,i)=>greenMats[i].color.set(c));
   sun.intensity=daytime?3:2;
-  $('day').textContent=daytime?'夜景':'日景';
-};
+ }
+$('day').onchange=syncLight;
+syncLight();
+setInterval(syncLight,15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLight()});
 const paths=[],parts=[],shell=[];
 function part(g,x,y,z,color){
   g=g.index?g.toNonIndexed():g;
@@ -410,8 +472,6 @@ for(const group of [shell,parts]){
 scene.add(cars);
 const houses=[],labels=[],ray=new T.Raycaster(),canvas=renderer.domElement;
 const accent=new T.MeshStandardMaterial({color:0x48cdc4});
-const sea=project([121.44875,24.98515]);
-$('sea').onclick=()=>focusAt(sea.x,sea.z,500);
 $('near').onclick=()=>{
   const segment=paths.slice(0,160).map((_,i)=>paths[Math.floor(i*paths.length/Math.min(160,paths.length))])
     .sort((a,b)=>a.a.distanceTo(controls.target)-b.a.distanceTo(controls.target))[0];
@@ -426,6 +486,7 @@ let picked=null;
 function showItem(item){
   picked=item;
   $('locationInfo').textContent=item.info||item.title;
+  if(item.priority===2){visit(stops.findIndex(([name])=>item.title.endsWith(name+'站')));return}
   if(!enabled[item.kind])$(item.kind).click();
   focusAt(item.point.x,item.point.z,180);
   arrange();
@@ -470,8 +531,83 @@ $('lookup').oninput=()=>{
     list.append(b);
   }
 };
-label('BL04  海山站',sea.clone().setY(24),2,'捷運海山站 · 板南線');
-label('BL03  土城站',new T.Vector3(0,24,0),2,'捷運土城站 · 板南線');
+// Viewport-sized pool keeps the number of HTML markers independent of map size.
+const signalData=new Map(),signalPool=[];
+let simulate=false;
+function collectSignals(elements){
+  const roads=new Map();
+  for(const way of elements){
+    if(way.type!=='way'||!way.tags?.highway||!way.tags.name)continue;
+    for(const id of way.nodes||[]){
+      if(!roads.has(id))roads.set(id,new Set());
+      roads.get(id).add(way.tags.name);
+    }
+  }
+  return elements.filter(n=>n.type==='node'&&n.tags?.highway==='traffic_signals'&&Number.isFinite(n.lat)&&Number.isFinite(n.lon))
+    .map(n=>({id:n.id,lat:n.lat,lon:n.lon,name:n.tags['name:zh']||n.tags.name||[...(roads.get(n.id)||[])].join(' × ')||'交通號誌',sound:n.tags['traffic_signals:sound']}));
+}
+function signalInfo(d){
+  return [d.name,'OSM 號誌點 · '+d.lat.toFixed(5)+'° N  '+d.lon.toFixed(5)+'° E',
+    d.sound==='yes'?'設有音響號誌':'',simulate?'燈色為動畫示意，與實際交通無關':'只顯示位置，無即時燈色'].filter(Boolean).join('\n');
+}
+function newSignal(){
+  const b=document.createElement('button');
+  b.className='signal';
+  b.innerHTML='<i></i><i></i><i></i>';
+  b.onclick=()=>{
+    const d=b.signal;
+    if(!d)return;
+    picked=null;
+    $('locationInfo').textContent=signalInfo(d);
+    focusAt(d.point.x,d.point.z,95);
+  };
+  $('signalMap').append(b);
+  signalPool.push(b);
+  return b;
+}
+function placeSignals(occupied,panel){
+  const on=$('signals').getAttribute('aria-pressed')==='true';
+  let n=0;
+  if(on){
+    const candidates=[];
+    for(const d of signalData.values()){
+      const v=d.point.clone().project(camera);
+      if(v.z<0||v.z>1||Math.abs(v.x)>.96||Math.abs(v.y)>.94)continue;
+      const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2;
+      if((x<panel.right+12&&y<panel.bottom+25)||y>innerHeight-64)continue;
+      candidates.push({d,x,y,r:v.x*v.x+v.y*v.y});
+    }
+    candidates.sort((a,b)=>a.r-b.r);
+    const drawn=[];
+    for(const {d,x,y} of candidates){
+      if(n>=36)break;
+      if(occupied.some(q=>Math.abs(q.x-x)<78&&Math.abs(q.y-y)<29)||drawn.some(q=>Math.hypot(q.x-x,q.y-y)<33))continue;
+      const b=signalPool[n]||newSignal();
+      b.hidden=false;b.signal=d;
+      b.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)';
+      b.title=signalInfo(d);
+      b.setAttribute('aria-label',b.title);
+      b.style.setProperty('--delay',-(d.id%12)+'s');
+      drawn.push({x,y});n++;
+    }
+  }
+  for(let j=n;j<signalPool.length;j++)signalPool[j].hidden=true;
+  $('sigCount').textContent='已載入 '+signalData.size+' 個號誌點 · 畫面 '+n+' 個';
+}
+$('signals').onclick=()=>{
+  const on=$('signals').getAttribute('aria-pressed')!=='true';
+  $('signals').setAttribute('aria-pressed',String(on));
+  $('signals').textContent=on?'號誌 ON':'號誌 OFF';
+  $('simulate').disabled=!on;
+  arrange();
+};
+$('simulate').onchange=()=>{
+  simulate=$('simulate').checked;
+  $('signalMap').classList.toggle('demo',simulate);
+  $('signalAlert').hidden=!simulate;
+  $('locationInfo').textContent='';
+  arrange();
+};
 function arrange(){
   camera.updateMatrixWorld();
   const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
@@ -486,6 +622,7 @@ function arrange(){
     el.hidden=hide;
     if(!hide){occupied.push({x,y});el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'}
   }
+  placeSignals(occupied,panel);
 }
 controls.addEventListener('change',arrange);
 addEventListener('resize',arrange);
@@ -599,9 +736,8 @@ function mapFeatures(elements){
   }
   return features.concat(elements.filter(e=>e.type==='way'&&e.tags&&!used.has(e.id)));
 }
-async function streets(){
-  const box='24.965,121.435,24.991,121.458';
-  const basic='[out:json][timeout:20];(way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
+async function streets(box){
+  const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
   const query=basic.replace('primary|','trunk|primary|living_street|service|footway|cycleway|path|')
     .replace(');out geom;', 'rel[type=multipolygon][building]('+box+');rel[type=multipolygon][leisure~"^(park|garden)$"]('+box+');rel[type=multipolygon][landuse~"^(forest|grass|meadow)$"]('+box+'););out geom;');
   const request=q=>data('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),28000);
@@ -613,28 +749,40 @@ async function streets(){
   const elements=mapFeatures(response.elements);
   const rows=[],areas=[];
   for(const {tags,geometry:g,holes=[]} of elements){
+    const key=JSON.stringify([tags.highway||tags.building||tags.leisure||tags.natural||tags.landuse,g?.length,g?.[0],g?.[1],g?.at(-2)]);
     if(tags.building==='no'||tags.tunnel==='yes'||tags.area==='yes'&&tags.highway)continue;
     if(!g || g.length<2) continue;
     if(!tags.building && !tags.highway){
       if(g.length>=4 && g[0].lat===g.at(-1).lat && g[0].lon===g.at(-1).lon){
         const kind=tags.leisure||tags.landuse==='recreation_ground'?0:tags.natural==='wood'||tags.landuse==='forest'?2:1;
-        areas.push({kind,holes,name:tags['name:zh']||tags.name,points:g.map(pt=>[pt.lon,pt.lat])});
+        areas.push({key,kind,holes,name:tags['name:zh']||tags.name,points:g.map(pt=>[pt.lon,pt.lat])});
       }
       continue;
     }
     const h=tags.building?Math.min(200,Math.max(3,Number(tags.height?.replace(/\s*m$/,''))||(Number(tags['building:levels'])||5)*3)):0;
     if(h && (g.length<4 || g[0].lat!==g.at(-1).lat || g[0].lon!==g.at(-1).lon))continue;
-    rows.push([h,g.map(pt=>[pt.lon,pt.lat]),tags,holes]);
+    rows.push([h,g.map(pt=>[pt.lon,pt.lat]),tags,holes,key]);
   }
   if(!rows.some(([h])=>!h))throw Error('No streets');
-  return {rows,areas};
+  return {rows,areas,signals:collectSignals(response.elements)};
 }
 async function stations(){
   const parse=(rows,ntpc)=>{
     const list=[];
     for(const r of rows){
       const id=String(ntpc?r.sno:r.station_no);
-      if(!stationIDs.has(id))continue;
+      if(!stationIDs.has(id)){
+        const lon=Number(r.lng),lat=Number(r.lat);
+        const inNorth=zones.slice(1).some(({box})=>{
+          const [s,w,n,e]=box.split(',').map(Number);
+          return lat>=s&&lat<=n&&lon>=w&&lon<=e;
+        });
+        if(!inNorth||!/^[0-9]+$/.test(id))continue;
+        const title=ntpc?r.sna:r.name_tw;
+        if(!title)continue;
+        bikes.push(makeBike([title.replace(/^YouBike2.0_/,''),lon,lat,(ntpc?r.ar:r.address_tw)||'',id,(ntpc?r.tot_quantity:r.parking_spaces)||'—']));
+        stationIDs.add(id);
+      }
       const time=String(ntpc?r.mday:r.time).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$/,'$1-$2-$3 $4:$5:$6');
       const timestamp=Date.parse(time.replace(' ','T')+'+08:00');
       const n=Number((ntpc?r.sbi_quantity:r.available_spaces)??NaN),m=Number((ntpc?r.bemp:r.empty_spaces)??NaN);
@@ -646,35 +794,209 @@ async function stations(){
   };
   try{
     const list=parse(await data('https://data.ntpc.gov.tw/api/datasets/010E5B15-3823-4B20-B401-B1CF000550C5/json?page=0&size=1000'),true);
-    if(list.length===stationIDs.size&&list.some(r=>Date.now()-r.timestamp<900000))return list;
+    
     try{return list.concat(parse(await data('https://apis.youbike.com.tw/json/station-yb2.json'),false))}catch{return list}
   }catch{return parse(await data('https://apis.youbike.com.tw/json/station-yb2.json'),false)}
 }
-async function city(){
-  let rows,areas;
-  try{({rows,areas}=await streets())}
-  catch{
-    $('parks').replaceChildren(new Option('綠地圖資無法取得'));
-    $('source').textContent='示意街區 · OSM 無法取得';
-    for(let i=-900;i<=900;i+=100){
-      const v=(x,z)=>new T.Vector3(x,1,z);
-      draw(0,[v(i,-900),v(i,900)]);
-      draw(0,[v(-900,i),v(900,i)]);
-      for(let j=-900;j<900 && i<900;j+=100)
-        draw(12+(Math.abs(i*13+j*37)%65),[v(i+14,j+14),v(i+80,j+14),v(i+80,j+80),v(i+14,j+80)]);
-    }
-    flushMap();finishFacades();arrange();
-    return;
+let totalParks=0;
+const zones=[
+  {name:'土城・海山',box:'24.965,121.435,24.991,121.458'},
+  {name:'亞東醫院',box:'24.991,121.441,25.004,121.466'},
+  {name:'府中・板橋',box:'25.004,121.447,25.022,121.475'}
+];
+const stops=[
+ ['土城',121.444156,24.973183,0],['海山',121.448786,24.985339,0],
+ ['亞東醫院',121.452409,24.997563,1],['府中',121.459183,25.008555,2],
+ ['板橋',121.46251,25.014579,2]
+];
+const markers=[],gateMat=surface(0x2077d1),whiteMat=surface(0xe3f5ff);
+for(const [i,[name,lon,lat]] of stops.entries()){
+  const pt=project([lon,lat]),code='BL0'+(i+3);
+  label(code+'  '+name+'站',pt.clone().setY(25),2,'捷運'+name+'站 · 板南線 '+code);
+  const marker=new T.Group();
+  marker.position.copy(pt);
+  for(const [radius,y,mat] of [[14,.25,whiteMat],[11,.6,gateMat]]){
+    const ring=new T.Mesh(new T.CylinderGeometry(radius,radius,.36,48),mat);
+    ring.position.y=y;
+    marker.add(ring);
   }
-  for(const [h,pts,tags,holes] of rows) draw(h,pts.map(project),tags,holes);
-  plant(areas);
-  flushMap();
-  finishFacades();
-  labels.sort((a,b)=>b.priority-a.priority);
-  arrange();
-  $('source').textContent='OSM 街區 · 土城站 ↔ 海山站';
+  const mast=new T.Mesh(new T.CylinderGeometry(.6,.9,17,12),gateMat);
+  mast.position.y=9;marker.add(mast);
+  const cap=new T.Mesh(new T.OctahedronGeometry(3.4),whiteMat);
+  cap.position.y=18;marker.add(cap);
+  scene.add(marker);markers.push(marker);
+  const button=document.createElement('button');
+  button.innerHTML='<small>'+code+'</small>'+name;
+  button.title='前往'+name+'站';
+  button.onclick=()=>visit(i);
+  $('route').append(button);
 }
-city();
+const loaded=new Set(),pending=new Map(),drawn=new Set(),parksAll=[];
+let selectedStop=0,activeZone=0;
+function visit(i){
+  selectedStop=i;
+  const [name,lon,lat,z]=stops[i];
+  activeZone=z;
+  picked=null;
+  $('locationInfo').textContent='';
+  for(const [j,b] of Array.from($('route').children).entries())b.setAttribute('aria-pressed',String(i===j));
+  const v=markers[i].position;
+  focusAt(v.x,v.z,510);
+  arrange();
+  loadZone(z).then(()=>{
+    if(z===2&&activeZone===2&&!loaded.has(1))loadZone(1);
+  });
+}
+function setSource(z,message){
+  if(z!==activeZone)return;
+  $('source').textContent=zones[z].name+' · '+message;
+  $('retryMap').hidden=!message.includes('失敗');
+}
+$('retryMap').onclick=()=>loadZone(activeZone);
+async function loadZone(z){
+  if(loaded.has(z)){setSource(z,'OSM 街區');return}
+  setSource(z,'正在載入街區…');
+  if(pending.has(z))return pending.get(z);
+  const task=(async()=>{
+    try{
+      const {rows,areas,signals}=await streets(zones[z].box);
+      const fresh=rows.filter(r=>!drawn.has(r[4]));
+      // Let the browser repaint between geometry batches.
+      for(let i=0;i<fresh.length;i+=200){
+        for(const [h,pts,tags,holes,key] of fresh.slice(i,i+200)){
+          if(drawn.has(key))continue;
+          draw(h,pts.map(project),tags,holes);
+          drawn.add(key);
+        }
+        if(i+200<fresh.length)await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+      }
+      const patches=areas.filter(a=>!drawn.has(a.key));
+      for(const a of patches)drawn.add(a.key);
+      for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
+      plant(patches);
+      flushMap();finishFacades();
+      labels.sort((a,b)=>b.priority-a.priority);
+      loaded.add(z);
+      arrange();setSource(z,'OSM 街區');
+    }catch(err){
+      console.warn('Map region',z,err);
+      setSource(z,'圖資載入失敗');
+    }finally{pending.delete(z)}
+  })();
+  pending.set(z,task);
+  return task;
+}
+// Exact device coordinates stay in this page. Fetch only the existing fixed zone boxes.
+function zoneAt(lat,lon){
+  return zones.findIndex(({box})=>{
+    const [s,w,n,e]=box.split(',').map(Number);
+    return lat>=s&&lat<=n&&lon>=w&&lon<=e;
+  });
+}
+function nearestStop(lat,lon){
+  return stops.map(([name,x,y])=>({name,meters:Math.round(Math.hypot((lon-x)*100950,(lat-y)*111200))}))
+    .sort((a,b)=>a.meters-b.meters)[0];
+}
+const coordText=(lat,lon)=>lat.toFixed(6)+', '+lon.toFixed(6);
+const accuracyDisk=new T.Mesh(new T.CircleGeometry(1,80),new T.MeshBasicMaterial({
+  color:0x399eff,transparent:true,opacity:.19,depthTest:false,depthWrite:false,side:T.DoubleSide
+}));
+accuracyDisk.rotation.x=-Math.PI/2;
+accuracyDisk.visible=false;
+accuracyDisk.renderOrder=200;
+scene.add(accuracyDisk);
+let locationFix=null,geoRequest=0;
+function locateOverlay(){
+  const {x,z}=controls.target;
+  $('mapCenter').textContent='地圖中心　'+coordText(24.9731-z/111200,121.4443+x/100950);
+  const dot=$('geoDot');
+  if(!locationFix||locationFix.zone<0){dot.hidden=true;return}
+  camera.updateMatrixWorld();
+  const p=locationFix.point.clone().project(camera);
+  dot.hidden=Math.abs(p.x)>1||Math.abs(p.y)>1||Math.abs(p.z)>1;
+  dot.style.left=(1+p.x)*50+'%';
+  dot.style.top=(1-p.y)*50+'%';
+}
+function centerFix(){
+  if(!locationFix||locationFix.zone<0)return;
+  const {point,zone,radius}=locationFix;
+  picked=null;clearInfo();
+  $('locationInfo').textContent='';
+  for(const b of $('route').children)b.setAttribute('aria-pressed','false');
+  activeZone=zone;
+  focusAt(point.x,point.z,Math.max(105,Math.min(820,radius*3)));
+  locateOverlay();arrange();loadZone(zone);
+}
+function clearFix(){
+  geoRequest++;
+  locationFix=null;
+  accuracyDisk.visible=false;
+  $('geoHome').hidden=$('geoClear').hidden=$('geoDot').hidden=true;
+  $('geoReadout').textContent='';
+  $('geoText').textContent='';
+  $('locate').disabled=false;
+  $('locate').textContent='◎ 我的位置';
+}
+function requestFix(){
+  clearFix();
+  const request=geoRequest;
+  if(!window.isSecureContext){$('geoText').textContent='定位需要 HTTPS 或 localhost。';return}
+  if(!navigator.geolocation){$('geoText').textContent='此瀏覽器不支援定位。';return}
+  $('locate').disabled=true;
+  $('geoClear').hidden=false;
+  $('geoText').textContent='正在定位，請允許瀏覽器取得位置。';
+  function fail(e){
+    if(geoRequest!==request)return;
+    clearFix();
+    $('geoText').textContent=({1:'未授權定位。請在網站設定允許位置後重試。',2:'無法取得位置，請檢查裝置定位服務。',3:'定位逾時，請再試一次。'})[e.code]||'定位失敗，請稍後重試。';
+  }
+  function success({coords,timestamp}){
+    if(request!==geoRequest)return;
+    const {latitude:lat,longitude:lon,accuracy:radius}=coords;
+    if(![lat,lon,radius].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||radius<0)return fail({code:2});
+    const zone=zoneAt(lat,lon);
+    $('locate').disabled=false;
+    $('locate').textContent='◎ 重新定位';
+    $('geoReadout').textContent='我的位置　'+coordText(lat,lon);
+    const time=new Date(timestamp||Date.now()).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+    const summary='定位精度約 '+Math.ceil(radius)+' 公尺 · '+time+'\n';
+    if(zone<0){
+      $('geoText').textContent=summary+'位置超出土城至板橋圖資範圍，保留原視角。';
+      return;
+    }
+    const point=project([lon,lat]).setY(1.5);
+    locationFix={point,radius,zone};
+    const {name,meters}=nearestStop(lat,lon);
+    $('geoText').textContent=summary+'沿線五站最近為'+name+'站 · 直線約 '+meters+' 公尺';
+    accuracyDisk.position.copy(point);
+    accuracyDisk.scale.setScalar(radius);
+    accuracyDisk.visible=true;
+    $('geoHome').hidden=false;
+    centerFix();
+  }
+  try{navigator.geolocation.getCurrentPosition(success,fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+  catch(e){fail(e)}
+}
+$('locate').onclick=requestFix;
+$('geoClear').onclick=clearFix;
+$('geoHome').onclick=centerFix;
+controls.addEventListener('change',locateOverlay);
+addEventListener('resize',locateOverlay);
+locateOverlay();
+
+let panTimer;
+controls.addEventListener('change',()=>{
+  clearTimeout(panTimer);
+  panTimer=setTimeout(()=>{
+    const {x,z}=controls.target;
+    const lat=24.9731-z/111200,lon=121.4443+x/100950;
+    const i=zoneAt(lat,lon);
+    if(i>=0&&i!==activeZone){
+      activeZone=i;loadZone(i);
+      for(const b of $('route').children)b.setAttribute('aria-pressed','false');
+    }
+  },240);
+});
 const dummy=new T.Object3D();
 const center=new T.Mesh(new T.RingGeometry(22,26,48),new T.MeshBasicMaterial({color:0x65ffe7,side:T.DoubleSide}));
 center.rotation.x=-Math.PI/2;
@@ -704,7 +1026,8 @@ $('homes').textContent='社區 '+communities.length;
 const pins=new T.Group(),pole=new T.CylinderGeometry(.42,.55,1,12),beacon=new T.TorusGeometry(1.95,.31,8,24);
 scene.add(pins);
 const materials=[0x97aabd,0x53ffcd,0xff6077].map(color=>new T.MeshBasicMaterial({color}));
-const bikes=[["新北高工(學士路)",121.45277,24.98216,"學士路41號(前)","500206002",28],["斬龍山遺址文化公園",121.4477,24.97666,"龍山一街與金城路二段路口","500206006",64],["中央路一段292巷口",121.44383,24.98279,"中央路一段274號(對面)","500206007",53],["中華城林路口",121.43883,24.97525,"中華路二段165號前(天橋下)","500206008",31],["土城綜合體育場",121.453797,24.984095,"裕民路195巷旁","500206010",56],["捷運海山站(1號出口)",121.44855,24.98441,"裕生路67巷14號前人行道(東側)","500206011",80],["學成公園",121.45151,24.98803,"學成路72號對面公園(西南側)","500206012",42],["員和公園",121.44275033207957,24.978918316048684,"中央路二段66號對面(東側)","500206013",34],["捷運土城站(2號出口)",121.44395,24.9728,"捷運土城站公車站牌旁人行道","500206014",48],["金城忠義路口",121.44024,24.9691,"金城路一段18號旁(西側)","500206015",40],["捷運永寧站(2號出口)",121.43554,24.96613,"中央路三段112號對面人行道(南側)","500206016",47],["金城立體停車場",121.45795,24.98367,"金城路2段266號旁(西側陸橋旁)","500206019",60],["捷運海山站(3號出口)轉乘停車場",121.44911,24.98639,"海山路/樂利街(西北側)","500206025",80],["長風社區",121.43937,24.97811,"土城區中華路二段91~95號(人行道)","500206028",30],["中央慶利街口(風華綠中央社區)",121.44052,24.97338,"中央路二段288號(前)","500206029",22],["金城裕民路口(金城舞社區)",121.45466,24.98156,"金城路二段200號(旁)","500206030",50],["學士學府路口(大苑社區)",121.44580101471448,24.976958449938596,"學士路/學府路口(西北側建案基地)","500206032",47],["新北高工",121.45054,24.98344,"學府路一段241號前","500206033",57],["中華裕華街口",121.4472,24.99003,"中華路一段/裕華街口(東北側)","500206034",13],["金城裕民路口(中正國中)",121.45619,24.98288,"金城路二段218號對面(西北側)","500206035",51],["中華中央路一段242巷口",121.44348,24.98551,"中華路一段185號前(東側)","500206036",38],["員林社區公園",121.44328,24.97784,"員林街16號對面(北側)","500206037",50],["廣福派出所",121.45655,24.98816,"學府路一段76號前(南側)","500206041",43],["裕民路口(清水路)",121.45616,24.98157,"清水路68號(西側)","500206044",34],["青隆青福街口",121.45665,24.97974,"青隆街/青福街口(東北側)","500206045",20],["中華日新街口",121.44463,24.98756,"中華路一段/日新街口(西北側)","500206046",10],["大安市民活動中心",121.43935,24.96595,"忠承路30號","500206049",25],["中央中華路口(金城)",121.43808,24.96875,"中央路三段38號","500206050",16],["土城國小(興城路)",121.44149,24.97267,"慶安街45巷11號東側","500206051",17],["金城龍山二街口",121.45096,24.97881,"金城路二段36號北側","500206052",20],["新北高工(明德路)",121.4515,24.98112,"明德路二段73號北側","500206053",18],["廣福國小",121.45506,24.98713,"學府路一段144巷2號南側","500206054",20],["裕民路55巷",121.44948,24.9886,"裕民路55巷16號(對側)","500206055",17],["裕生停車場",121.44687,24.9846,"裕生路106號","500206056",15],["和平路105號",121.45129,24.96847,"和平路105號(前)","500206058",10],["莒光四村停車場",121.44639,24.98716,"中央路一段189巷1弄4號","500206061",12],["捷運永寧站(3號出口)",121.43688,24.96711,"中央路三段99號(旁)","500206063",23],["捷運永寧站(4號出口)",121.43677,24.96744,"中央路三段62號(前)","500206064",12],["捷運土城站(1號出口)",121.44418,24.97314,"金城路一段78號(對面)","500206065",10],["中央路二段180巷",121.44162,24.97616,"中央路二段180巷1號(旁)","500206067",15],["日和中華路口",121.44283,24.98402,"日和街31號對面","500206068",21],["員林平面停車場",121.44437,24.97681,"員林街76號(旁)","500206069",9],["學士龍山二街口(金城舞2社區)",121.45049,24.97991,"學士路100號(對面)","500206070",31],["中央公園地下停車場",121.44478,24.98276,"土城區中央路一段291巷24號(旁)","500206071",15],["中華路一段70巷口",121.4454,24.98825,"中華路一段60號(前)","500206072",12],["惜福公園",121.44815,24.98144,"莊園街151號(旁)","500206075",20],["中央公園(莊園街)",121.44565,24.98205,"莊園街53號","500206077",33],["金城路二段61巷口(聯邦銀行)",121.45077,24.97886,"金城路二段61巷口(西側)","500206080",40],["裕華街",121.44643,24.9905,"裕華街16-36號(旁)","500206081",15],["土城區公所",121.44316,24.9719,"金城路一段101號(前)","500206082",28],["捷運土城站(3號出口)",121.44527,24.9739,"金城路一段90號(旁)","500206083",33],["捷運海山站(2號出口)",121.44875,24.98457,"捷運海山站(2號出口)(南側)","500206086",86],["學府中正路口(A+社區)",121.44534,24.97551,"學府路二段/中正路(西南側)","500206088",40],["莊園街(金城舞5社區)",121.44792,24.981311,"莊園街/學府路二段(西北側)","500206089",40],["捷運海山站(3號出口)",121.44935,24.98677,"海山路46號(對側)","500206090",40],["土城紫藤廊道(學海街)",121.44836,24.97923,"學海街160號(旁)","500206094",25],["明德青和街口",121.45754,24.97738,"明德路一段/青和街口(西南側)","500206095",31],["土城綜合球場",121.4542,24.97872,"明德路一段365-1號(對側)","500206096",30],["新洲擺接堡路口",121.43742,24.97781,"城林路6巷55號(北側)","500206229",28],["金城明德路口(東北側)",121.45311,24.98078,"金城路二段141號","500206231",18],["土城中正路151巷口(西南側)",121.44621,24.97579,"中正路152號(前)","500206232",35],["裕民路195巷",121.45392,24.98398,"裕民路195巷口","500206233",14],["土城國民運動中心",121.45651,24.98588,"金城路二段247-1號旁","500206234",36]].map(([name,lon,lat,address,id,capacity])=>{
+const localBikes=[["新北高工(學士路)",121.45277,24.98216,"學士路41號(前)","500206002",28],["斬龍山遺址文化公園",121.4477,24.97666,"龍山一街與金城路二段路口","500206006",64],["中央路一段292巷口",121.44383,24.98279,"中央路一段274號(對面)","500206007",53],["中華城林路口",121.43883,24.97525,"中華路二段165號前(天橋下)","500206008",31],["土城綜合體育場",121.453797,24.984095,"裕民路195巷旁","500206010",56],["捷運海山站(1號出口)",121.44855,24.98441,"裕生路67巷14號前人行道(東側)","500206011",80],["學成公園",121.45151,24.98803,"學成路72號對面公園(西南側)","500206012",42],["員和公園",121.44275033207957,24.978918316048684,"中央路二段66號對面(東側)","500206013",34],["捷運土城站(2號出口)",121.44395,24.9728,"捷運土城站公車站牌旁人行道","500206014",48],["金城忠義路口",121.44024,24.9691,"金城路一段18號旁(西側)","500206015",40],["捷運永寧站(2號出口)",121.43554,24.96613,"中央路三段112號對面人行道(南側)","500206016",47],["金城立體停車場",121.45795,24.98367,"金城路2段266號旁(西側陸橋旁)","500206019",60],["捷運海山站(3號出口)轉乘停車場",121.44911,24.98639,"海山路/樂利街(西北側)","500206025",80],["長風社區",121.43937,24.97811,"土城區中華路二段91~95號(人行道)","500206028",30],["中央慶利街口(風華綠中央社區)",121.44052,24.97338,"中央路二段288號(前)","500206029",22],["金城裕民路口(金城舞社區)",121.45466,24.98156,"金城路二段200號(旁)","500206030",50],["學士學府路口(大苑社區)",121.44580101471448,24.976958449938596,"學士路/學府路口(西北側建案基地)","500206032",47],["新北高工",121.45054,24.98344,"學府路一段241號前","500206033",57],["中華裕華街口",121.4472,24.99003,"中華路一段/裕華街口(東北側)","500206034",13],["金城裕民路口(中正國中)",121.45619,24.98288,"金城路二段218號對面(西北側)","500206035",51],["中華中央路一段242巷口",121.44348,24.98551,"中華路一段185號前(東側)","500206036",38],["員林社區公園",121.44328,24.97784,"員林街16號對面(北側)","500206037",50],["廣福派出所",121.45655,24.98816,"學府路一段76號前(南側)","500206041",43],["裕民路口(清水路)",121.45616,24.98157,"清水路68號(西側)","500206044",34],["青隆青福街口",121.45665,24.97974,"青隆街/青福街口(東北側)","500206045",20],["中華日新街口",121.44463,24.98756,"中華路一段/日新街口(西北側)","500206046",10],["大安市民活動中心",121.43935,24.96595,"忠承路30號","500206049",25],["中央中華路口(金城)",121.43808,24.96875,"中央路三段38號","500206050",16],["土城國小(興城路)",121.44149,24.97267,"慶安街45巷11號東側","500206051",17],["金城龍山二街口",121.45096,24.97881,"金城路二段36號北側","500206052",20],["新北高工(明德路)",121.4515,24.98112,"明德路二段73號北側","500206053",18],["廣福國小",121.45506,24.98713,"學府路一段144巷2號南側","500206054",20],["裕民路55巷",121.44948,24.9886,"裕民路55巷16號(對側)","500206055",17],["裕生停車場",121.44687,24.9846,"裕生路106號","500206056",15],["和平路105號",121.45129,24.96847,"和平路105號(前)","500206058",10],["莒光四村停車場",121.44639,24.98716,"中央路一段189巷1弄4號","500206061",12],["捷運永寧站(3號出口)",121.43688,24.96711,"中央路三段99號(旁)","500206063",23],["捷運永寧站(4號出口)",121.43677,24.96744,"中央路三段62號(前)","500206064",12],["捷運土城站(1號出口)",121.44418,24.97314,"金城路一段78號(對面)","500206065",10],["中央路二段180巷",121.44162,24.97616,"中央路二段180巷1號(旁)","500206067",15],["日和中華路口",121.44283,24.98402,"日和街31號對面","500206068",21],["員林平面停車場",121.44437,24.97681,"員林街76號(旁)","500206069",9],["學士龍山二街口(金城舞2社區)",121.45049,24.97991,"學士路100號(對面)","500206070",31],["中央公園地下停車場",121.44478,24.98276,"土城區中央路一段291巷24號(旁)","500206071",15],["中華路一段70巷口",121.4454,24.98825,"中華路一段60號(前)","500206072",12],["惜福公園",121.44815,24.98144,"莊園街151號(旁)","500206075",20],["中央公園(莊園街)",121.44565,24.98205,"莊園街53號","500206077",33],["金城路二段61巷口(聯邦銀行)",121.45077,24.97886,"金城路二段61巷口(西側)","500206080",40],["裕華街",121.44643,24.9905,"裕華街16-36號(旁)","500206081",15],["土城區公所",121.44316,24.9719,"金城路一段101號(前)","500206082",28],["捷運土城站(3號出口)",121.44527,24.9739,"金城路一段90號(旁)","500206083",33],["捷運海山站(2號出口)",121.44875,24.98457,"捷運海山站(2號出口)(南側)","500206086",86],["學府中正路口(A+社區)",121.44534,24.97551,"學府路二段/中正路(西南側)","500206088",40],["莊園街(金城舞5社區)",121.44792,24.981311,"莊園街/學府路二段(西北側)","500206089",40],["捷運海山站(3號出口)",121.44935,24.98677,"海山路46號(對側)","500206090",40],["土城紫藤廊道(學海街)",121.44836,24.97923,"學海街160號(旁)","500206094",25],["明德青和街口",121.45754,24.97738,"明德路一段/青和街口(西南側)","500206095",31],["土城綜合球場",121.4542,24.97872,"明德路一段365-1號(對側)","500206096",30],["新洲擺接堡路口",121.43742,24.97781,"城林路6巷55號(北側)","500206229",28],["金城明德路口(東北側)",121.45311,24.98078,"金城路二段141號","500206231",18],["土城中正路151巷口(西南側)",121.44621,24.97579,"中正路152號(前)","500206232",35],["裕民路195巷",121.45392,24.98398,"裕民路195巷口","500206233",14],["土城國民運動中心",121.45651,24.98588,"金城路二段247-1號旁","500206234",36]];
+function makeBike([name,lon,lat,address,id,capacity]){
   const point=project([lon,lat]).setY(21);
   const pin=new T.Mesh(pole,materials[0]);
   pin.position.copy(point).setY(3.5);
@@ -716,7 +1039,8 @@ const bikes=[["新北高工(學士路)",121.45277,24.98216,"學士路41號(前)"
   point.y=8;
   const item=label(name,point,1.8,'','cycle');
   return {name,address,id,capacity,pin,ring,item};
-});
+}
+const bikes=localBikes.map(makeBike);
 const stationIDs=new Set(bikes.map(b=>b.id));
 $('total').textContent=bikes.length;
 labels.sort((a,b)=>b.priority-a.priority);
@@ -733,6 +1057,8 @@ function filter(){
 }
 $('search').oninput=filter;
 function renderStations(){
+  $('total').textContent=bikes.length;
+  labels.sort((a,b)=>b.priority-a.priority);
   let count=0,rent=0,park=0;
   for(const b of bikes){
     const r=statusMap.get(b.id);
@@ -845,4 +1171,5 @@ async function refreshLots(){
 }
 applyLots(new Map(),'讀取車位中');
 refreshLots();
+visit(0);
 </script></html>
