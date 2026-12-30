@@ -1,0 +1,172 @@
+name: Build station map tiles
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/maps.yml']
+permissions:
+  contents: write
+concurrency: static-station-tiles
+jobs:
+  tiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - name: Pack OpenStreetMap into 500 m cells per station
+        run: |
+          mkdir map
+          cat > compile.cjs <<'JS'
+          const stops=[
+           ['頂埔',121.4178224,24.9588815],['永寧',121.4366324,24.9666709],
+           ['土城',121.444156,24.973183],['海山',121.448786,24.985339],
+           ['亞東醫院',121.452409,24.997563],['府中',121.459183,25.008555],
+           ['板橋',121.46251,25.014579],['新埔',121.468174,25.024236],
+           ['江子翠',121.472311,25.02965],['龍山寺',121.499579,25.035449],
+           ['西門',121.508652,25.041746],['台北車站',121.517896,25.046374]
+          ].map((s,i)=>[...s,i]);
+          const zones=[
+           '24.951,121.408,24.965,121.429','24.961,121.426,24.973,121.446',
+           '24.965,121.435,24.981,121.458','24.979,121.435,24.993,121.458',
+           '24.991,121.441,25.005,121.466','25.003,121.447,25.013,121.475',
+           '25.011,121.447,25.022,121.475','25.020,121.457,25.028,121.478',
+           '25.026,121.462,25.038,121.487','25.028,121.485,25.041,121.506',
+           '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527'
+          ].map((box,i)=>({name:stops[i][0],box}));
+          function collectSignals(elements){
+            const roads=new Map();
+            for(const way of elements){
+              if(way.type!=='way'||!way.tags?.highway||!way.tags.name)continue;
+              for(const id of way.nodes||[]){
+                if(!roads.has(id))roads.set(id,new Set());
+                roads.get(id).add(way.tags.name);
+              }
+            }
+            return elements.filter(n=>n.type==='node'&&n.tags?.highway==='traffic_signals'&&Number.isFinite(n.lat)&&Number.isFinite(n.lon))
+              .map(n=>({id:n.id,lat:n.lat,lon:n.lon,name:n.tags['name:zh']||n.tags.name||[...(roads.get(n.id)||[])].join(' × ')||'交通號誌',sound:n.tags['traffic_signals:sound']}));
+          }
+          function joinedRings(parts){
+            const pending=parts.map(m=>m.geometry).filter(g=>g?.length>1),rings=[];
+            const equal=(a,b)=>a.lat===b.lat&&a.lon===b.lon;
+            while(pending.length){
+              let g=pending.pop().slice();
+              while(!equal(g[0],g.at(-1))){
+                const i=pending.findIndex(p=>equal(g.at(-1),p[0])||equal(g.at(-1),p.at(-1)));
+                if(i<0)break;
+                const part=pending.splice(i,1)[0].slice();
+                if(!equal(g.at(-1),part[0]))part.reverse();
+                g=g.concat(part.slice(1));
+              }
+              if(g.length>3&&equal(g[0],g.at(-1)))rings.push(g);
+            }
+            return rings;
+          }
+          function containsPoint(ring,p){
+            let inside=false;
+            for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+              const a=ring[j],b=ring[i];
+              if((a.lat>p.lat)!==(b.lat>p.lat)&&p.lon<(b.lon-a.lon)*(p.lat-a.lat)/(b.lat-a.lat)+a.lon)inside=!inside;
+            }
+            return inside;
+          }
+          function mapFeatures(elements){
+            const used=new Set(),features=[];
+            for(const rel of elements.filter(e=>e.type==='relation'&&e.tags?.type==='multipolygon')){
+              const outer=rel.members.filter(m=>m.type==='way'&&m.role!=='inner');
+              const inner=joinedRings(rel.members.filter(m=>m.role==='inner'));
+              const hulls=joinedRings(outer);
+              if(!hulls.length)continue;
+              for(const m of outer)used.add(m.ref);
+              for(const geometry of hulls){
+                const holes=inner.filter(r=>containsPoint(geometry,r[0])).map(r=>r.map(p=>[p.lon,p.lat]));
+                features.push({geometry,tags:rel.tags,holes});
+              }
+            }
+            return features.concat(elements.filter(e=>e.type==='way'&&e.tags&&!used.has(e.id)));
+          }
+          function convert(response){
+            const elements=mapFeatures(response.elements);
+            const rows=[],areas=[];
+            for(const {tags,geometry:g,holes=[]} of elements){
+              const key=JSON.stringify([tags.highway||tags.building||tags.leisure||tags.natural||tags.landuse,g?.length,g?.[0],g?.[1],g?.at(-2)]);
+              if(tags.building==='no'||tags.tunnel==='yes'||tags.area==='yes'&&tags.highway)continue;
+              if(!g || g.length<2) continue;
+              if(!tags.building && !tags.highway){
+                if(g.length>=4 && g[0].lat===g.at(-1).lat && g[0].lon===g.at(-1).lon){
+                  const kind=tags.leisure||tags.landuse==='recreation_ground'?0:tags.natural==='wood'||tags.landuse==='forest'?2:1;
+                  areas.push({key,kind,holes,name:tags['name:zh']||tags.name,points:g.map(pt=>[pt.lon,pt.lat])});
+                }
+                continue;
+              }
+              const h=tags.building?Math.min(200,Math.max(3,Number(tags.height?.replace(/\s*m$/,''))||(Number(tags['building:levels'])||5)*3)):0;
+              if(h && (g.length<4 || g[0].lat!==g.at(-1).lat || g[0].lon!==g.at(-1).lon))continue;
+              rows.push([h,g.map(pt=>[pt.lon,pt.lat]),tags,holes,key]);
+            }
+            if(!rows.some(([h])=>!h))throw Error('No streets');
+            const value={rows,areas,signals:collectSignals(response.elements)};
+          return value;
+          }
+          const fs=require('node:fs'),zlib=require('node:zlib');
+          function pack(index,raw){
+            const value=convert(JSON.parse(raw));
+            const tiles={};
+            function bucket([x,y]){
+              const key=Math.floor((x-121.4443)*100950/500)+','+Math.floor((24.9731-y)*111200/500);
+              return tiles[key]??={rows:[],areas:[],signals:[]};
+            }
+            for(const row of value.rows){
+              const t=row[2];
+              for(const k in t)if(!['name','name:zh','brand','building','building:levels','height','highway','addr:street','addr:housenumber','lanes','oneway','width'].includes(k))delete t[k];
+              bucket(row[1][Math.floor(row[1].length/2)]).rows.push(row);
+            }
+            for(const a of value.areas)bucket(a.points[0]).areas.push(a);
+            for(const n of value.signals)bucket([n.lon,n.lat]).signals.push(n);
+            if(!value.rows.length)throw Error("Empty map");
+            const buf=zlib.gzipSync(JSON.stringify({box:zones[index].box,tiles}),{level:9});
+            fs.writeFileSync('map/'+index+'.gz',buf);
+            console.log(index,zones[index].name,Object.keys(tiles).length,value.rows.length,buf.length);
+          }
+          async function main(){
+            for(const i of [2,3,4,5,6,7,8,9,10,11,0,1]){
+              const box=zones[i].box;
+            const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
+            const query=basic.replace('primary|','trunk|primary|living_street|service|footway|cycleway|path|')
+              .replace(');out geom;', 'rel[type=multipolygon][building]('+box+');rel[type=multipolygon][leisure~"^(park|garden)$"]('+box+');rel[type=multipolygon][landuse~"^(forest|grass|meadow)$"]('+box+'););out geom;');
+          
+              for(const server of ['overpass-api.de','overpass.kumi.systems']){
+                try{
+                  const resp=await fetch('https://'+server+'/api/interpreter?data='+encodeURIComponent(query),{headers:{'User-Agent':'TuchengMap/1.0 (github.com/a0932384743/tucheng-digital-twin)'},signal:AbortSignal.timeout(60000)});
+                  if(!resp.ok)throw Error(resp.status);
+                  const raw=await resp.text();
+                  if(JSON.parse(raw).remark)throw Error('Incomplete response');
+                  pack(i,raw);
+                  break;
+                }catch(e){console.log(i,server,e.message)}
+                await new Promise(r=>setTimeout(r,3500));
+              }
+              await new Promise(r=>setTimeout(r,1800));
+            }
+          }
+          main();
+          JS
+          node compile.cjs
+          ls map/*.gz
+      - name: Publish static files on separate map-data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh auth setup-git
+          remote="https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code --heads "$remote" map-data; then
+            git clone --depth=1 --branch map-data "$remote" static
+          else
+            git init -b map-data static
+            git -C static remote add origin "$remote"
+          fi
+          cp map/*.gz static/
+          cd static
+          echo 'OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright — 500 m grid bundles, gzip JSON' > README.md
+          git add -- *.gz README.md
+          git diff --cached --quiet || git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh OSM station bundles'
+          git push origin HEAD:map-data
+          test "$(ls *.gz | wc -l)" = 12
