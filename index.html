@@ -20,21 +20,29 @@ aside{max-height:75vh;overflow:auto;box-shadow:0 14px 55px #0004;backdrop-filter
 #greenbar{display:flex;gap:6px;margin-top:10px}
 #greenbar select{min-width:0;flex:1;background:#122f36;color:#cafcec;border:1px solid #326056;border-radius:8px}
 #greenbar button[aria-pressed=true]{background:#175442;color:#b9ffdb}
-</style>
+aside,footer{z-index:3}
+#names,#tip{position:fixed;pointer-events:none;z-index:1}
+#names{inset:0;overflow:hidden}
+#names span{position:absolute;top:0;left:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#071e32d9;border:1px solid #94b3cb66;border-radius:6px;padding:4px 8px;font-size:12px;color:white}
+#names .metro{background:#1362b7;font-weight:bold;border-color:#97d7ff}
+#tip{z-index:5;max-width:min(290px,90vw);white-space:pre-line;background:#07182bf5;border:1px solid #56ddcd;padding:12px 16px;line-height:1.7;border-radius:10px}
+#tip::first-line{font-weight:bold;color:#71f1cf}
+</style><div id="names"></div><div id="tip" hidden></div>
 <aside><small>NEW TAIPEI　/　MOBILITY</small><h1>土城・移動觀測</h1>
 <p id="source">載入圖資中，請確認網路與 WebGL</p>
-<button id="day">日景</button> <button id="reset">回到土城站</button> <button id="traffic">模擬車流 ON</button>
+<button id="day">日景</button> <button id="reset">土城站</button> <button id="sea">海山站</button> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
 <p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
-<footer>拖曳旋轉 · 右鍵平移 · 滾輪縮放　樹木、車流與樓高為示意<br>
+<footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　樹木、車流與樓高為示意<br>
 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a></footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as T from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
+import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js';
 const $=id=>document.getElementById(id);
 if(innerWidth<600)document.querySelector('details').open=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(45,1,1,30000);
@@ -135,15 +143,110 @@ $('day').onclick=()=>{
   sun.intensity=daytime?3:2;
   $('day').textContent=daytime?'夜景':'日景';
 };
-const paths=[], cars=new T.InstancedMesh(new T.BoxGeometry(7,3,4),new T.MeshBasicMaterial({color:0xffbd66}),160);
-cars.count=0;
-cars.frustumCulled=false;
+const paths=[],parts=[],shell=[];
+function part(g,x,y,z,color){
+  g=g.index?g.toNonIndexed():g;
+  g.translate(x,y,z);
+  const c=new T.Color(color),rgb=[];
+  for(let i=0;i<g.attributes.position.count;i++)rgb.push(c.r,c.g,c.b);
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  (color===0xffffff?shell:parts).push(g);
+}
+const block=(x,y,z,w,h,d,c)=>part(new T.BoxGeometry(w,h,d),x,y,z,c);
+block(0,.69,0,4.65,.72,1.94,0xffffff);
+const glass=new T.BoxGeometry(3.1,.75,1.78),vertices=glass.attributes.position;
+for(let i=0;i<vertices.count;i++)if(vertices.getY(i)>0){
+  vertices.setX(i,vertices.getX(i)*.66-.12);
+  vertices.setZ(i,vertices.getZ(i)*.87);
+}
+glass.computeVertexNormals();
+part(glass,-.15,1.38,0,0x183750);
+block(-.27,1.78,0,2.1,.12,1.58,0xffffff);
+block(-.25,1.39,0,.12,.76,1.8,0xffffff);
+for(const side of [-1,1]){
+  block(2.34,.82,side*.64,.09,.22,.49,0xfff8c2);
+  block(-2.34,.82,side*.64,.09,.23,.52,0xff3238);
+  for(const x of [-1.48,1.48]){
+    part(new T.CylinderGeometry(.41,.41,.31,12).rotateX(Math.PI/2),x,.42,side*.91,0x101822);
+    part(new T.CylinderGeometry(.21,.21,.33,12).rotateX(Math.PI/2),x,.42,side*.91,0x99abba);
+  }
+}
+const cars=new T.Group();
+for(const group of [shell,parts]){
+  const mesh=new T.InstancedMesh(mergeGeometries(group),new T.MeshBasicMaterial({vertexColors:true}),160);
+  mesh.count=0;
+  mesh.frustumCulled=false;
+  if(group===shell)for(let i=0;i<160;i++)mesh.setColorAt(i,new T.Color([0xffbc46,0xf2f7ff,0x63d6ea,0xff7966][i%4]));
+  cars.add(mesh);
+}
 scene.add(cars);
+const houses=[],labels=[],ray=new T.Raycaster(),canvas=renderer.domElement;
+const accent=new T.MeshStandardMaterial({color:0x48cdc4});
+const sea=project([121.44875,24.98515]);
+$('sea').onclick=()=>focusAt(sea.x,sea.z,500);
+$('near').onclick=()=>{
+  const segment=paths.slice(0,160).map((_,i)=>paths[Math.floor(i*paths.length/Math.min(160,paths.length))])
+    .sort((a,b)=>a.a.distanceTo(controls.target)-b.a.distanceTo(controls.target))[0];
+  if(segment){
+    if(!cars.visible)$('traffic').click();
+    const v=segment.a.clone().lerp(segment.b,.5);
+    focusAt(v.x,v.z,50);
+  }
+};
+function label(title,point,priority,info){
+  const el=document.createElement('span');
+  el.textContent=title;
+  el.className=priority===2?'metro':'';
+  $('names').append(el);
+  labels.push({point,priority,el,info});
+}
+label('BL04  海山站',sea.clone().setY(24),2,'捷運海山站 · 板南線');
+label('BL03  土城站',new T.Vector3(0,24,0),2,'捷運土城站 · 板南線');
+function arrange(){
+  camera.updateMatrixWorld();
+  const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
+  for(const {point,el,priority} of labels){
+    const v=point.clone().project(camera),x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2;
+    const hide=v.z<0||v.z>1||x<67||x>innerWidth-67||y<32||y>innerHeight-54||
+      (x<panel.right+68&&y<panel.bottom+24)||occupied.length>22||
+      (!priority&&camera.position.distanceTo(point)>600)||
+      occupied.some(q=>Math.abs(q.x-x)<145&&Math.abs(q.y-y)<34);
+    el.hidden=hide;
+    if(!hide){occupied.push({x,y});el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'}
+  }
+}
+controls.addEventListener('change',arrange);
+addEventListener('resize',arrange);
+let activeHouse;
+function clearInfo(){
+  if(activeHouse)activeHouse.material=buildings;
+  activeHouse=null;
+  $('tip').hidden=true;
+}
+function inspect(e){
+  clearInfo();
+  if(e.buttons)return;
+  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
+  const hit=ray.intersectObjects(houses,false)[0];
+  if(!hit)return;
+  activeHouse=hit.object;
+  activeHouse.material=accent;
+  const tip=$('tip');
+  tip.textContent=activeHouse.userData.info;
+  tip.hidden=false;
+  tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,e.clientX+15))+'px';
+  tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,e.clientY+16))+'px';
+}
+canvas.addEventListener('pointermove',inspect);
+canvas.addEventListener('click',inspect);
+canvas.addEventListener('pointerleave',clearInfo);
+controls.addEventListener('change',clearInfo);
+
 $('traffic').onclick=()=>{
   cars.visible=!cars.visible;
   $('traffic').textContent='模擬車流 '+(cars.visible?'ON':'OFF');
 };
-function draw(height,points){
+function draw(height,points,tags={}){
   if(!height){
     scene.add(new T.Line(new T.BufferGeometry().setFromPoints(points),asphalt));
     for(let i=1;i<points.length;i++){
@@ -155,7 +258,22 @@ function draw(height,points){
   const shape=new T.Shape(points.map(v=>new T.Vector2(v.x,-v.z)));
   const geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
   geo.rotateX(-Math.PI/2);
-  scene.add(new T.Mesh(geo,buildings));
+  const mesh=new T.Mesh(geo,buildings);
+  scene.add(mesh);
+  houses.push(mesh);
+  geo.computeBoundingBox();
+  const point=geo.boundingBox.getCenter(new T.Vector3()).setY(height+4);
+  const name=tags['name:zh']||tags.name||tags.brand;
+  const address=['addr:street','addr:housenumber'].map(k=>tags[k]||'').join('');
+  const type=({apartments:'集合住宅',house:'住宅',residential:'住宅',industrial:'工業建築',commercial:'商業建築',school:'學校',retail:'商店',office:'辦公大樓',hospital:'醫院',warehouse:'倉庫',church:'教堂',hotel:'旅館',public:'公共建築',garage:'車庫',university:'大學'})[tags.building];
+  const area=Math.round(Math.abs(T.ShapeUtils.area(shape.getPoints())));
+  const title=name||address||type||'未命名建築';
+  mesh.userData.info=[title,name&&address,(name||address)&&type,tags['building:levels']&&('樓層 · '+tags['building:levels']+' 層'),
+    '模型高度約 '+height+' m · 占地約 '+area+' m²',
+    (24.9731-point.z/111200).toFixed(5)+'° N  '+(121.4443+point.x/100950).toFixed(5)+'° E',
+    tags.building?'OpenStreetMap · 高度為估算':'示意建築'].filter(Boolean).join('\n');
+  if(name||address||type)label(title,point,name?1:0);
+
 }
 async function data(url,timeout=16000){
   const r=await fetch(url,{signal:AbortSignal.timeout(timeout)});
@@ -163,7 +281,7 @@ async function data(url,timeout=16000){
   return r.json();
 }
 async function streets(){
-  const box='24.965,121.435,24.982,121.455';
+  const box='24.965,121.435,24.991,121.458';
   const query='[out:json][timeout:20];(way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
   const {elements}=await data('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query),25000);
   const rows=[],areas=[];
@@ -178,7 +296,7 @@ async function streets(){
     }
     const h=tags.building?Math.min(200,Math.max(3,(Number(tags['building:levels'])||5)*3)):0;
     if(h && (g.length<4 || g[0].lat!==g.at(-1).lat || g[0].lon!==g.at(-1).lon))continue;
-    rows.push([h,g.map(pt=>[pt.lon,pt.lat])]);
+    rows.push([h,g.map(pt=>[pt.lon,pt.lat]),tags]);
   }
   if(!rows.some(([h])=>!h))throw Error('No streets');
   return {rows,areas};
@@ -212,12 +330,14 @@ async function city(){
       for(let j=-900;j<900 && i<900;j+=100)
         draw(12+(Math.abs(i*13+j*37)%65),[v(i+14,j+14),v(i+80,j+14),v(i+80,j+80),v(i+14,j+80)]);
     }
-    cars.material.color.set(0xffbe60);
+    arrange();
     return;
   }
   plant(areas);
-  for(const [h,pts] of rows) draw(h,pts.map(project));
-  $('source').textContent='OSM 街區 · 土城站周邊約 2 km';
+  for(const [h,pts,tags] of rows) draw(h,pts.map(project),tags);
+  labels.sort((a,b)=>b.priority-a.priority);
+  arrange();
+  $('source').textContent='OSM 街區 · 土城站 ↔ 海山站';
 }
 city();
 const dummy=new T.Object3D();
@@ -226,16 +346,18 @@ center.rotation.x=-Math.PI/2;
 center.position.y=4;
 scene.add(center);
 renderer.setAnimationLoop(ms=>{
-  cars.count=Math.min(paths.length,160);
-  for(let i=0;cars.visible && i<cars.count;i++){
-    const {a,b,length}=paths[Math.floor(i*paths.length/cars.count)];
+  const count=Math.min(paths.length,160);
+  for(const mesh of cars.children)mesh.count=count;
+  for(let i=0;cars.visible && i<count;i++){
+    const {a,b,length}=paths[Math.floor(i*paths.length/count)];
     dummy.position.lerpVectors(a,b,(ms*.012/length+i*.618)%1);
-    dummy.position.y=3;
+    dummy.position.y=1;
+    dummy.scale.setScalar(1.42);
     dummy.rotation.y=Math.atan2(a.z-b.z,b.x-a.x);
     dummy.updateMatrix();
-    cars.setMatrixAt(i,dummy.matrix);
+    for(const mesh of cars.children)mesh.setMatrixAt(i,dummy.matrix);
   }
-  cars.instanceMatrix.needsUpdate=true;
+  for(const mesh of cars.children)mesh.instanceMatrix.needsUpdate=true;
   renderer.render(scene,camera);
 });
 const pins=new T.Group(), pole=new T.CylinderGeometry(6,6,1,10);
@@ -263,7 +385,7 @@ async function refresh(){
     bikes=rows.map(([name,lon,lat,n,m,time])=>{
       const {x,z}=project([lon,lat]);
       return [name,x,z,n,m,time];
-    }).filter(([,x,z])=>Math.abs(x)<900 && Math.abs(z)<880);
+    }).filter(([,x,z])=>x>-939 && x<1383 && z>-1990 && z<900);
     $('total').textContent=bikes.length;
     $('rent').textContent=bikes.reduce((s,r)=>s+r[3],0);
     $('park').textContent=bikes.reduce((s,r)=>s+r[4],0);
