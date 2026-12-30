@@ -1,6 +1,11 @@
 name: Build station map tiles
 on:
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: Refresh all stations
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ['.github/workflows/maps.yml']
@@ -126,13 +131,15 @@ jobs:
             console.log(index,zones[index].name,Object.keys(tiles).length,value.rows.length,buf.length);
           }
           async function main(){
-            for(const i of [2,3,4,5,6,7,8,9,10,11,0,1]){
+            const existing=JSON.parse(fs.readFileSync('existing.json')).map(f=>f.name);
+            for(const i of [10,2,3,4,5,6,7,8,9,11,0,1]){
+              if(existing.includes(i+'.gz'))continue;
               const box=zones[i].box;
             const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
             const query=basic.replace('primary|','trunk|primary|living_street|service|footway|cycleway|path|')
               .replace(');out geom;', 'rel[type=multipolygon][building]('+box+');rel[type=multipolygon][leisure~"^(park|garden)$"]('+box+');rel[type=multipolygon][landuse~"^(forest|grass|meadow)$"]('+box+'););out geom;');
           
-              for(const server of ['overpass-api.de','overpass.kumi.systems']){
+              for(const server of ['overpass-api.de','overpass.kumi.systems','overpass-api.de']){
                 try{
                   const resp=await fetch('https://'+server+'/api/interpreter?data='+encodeURIComponent(query),{headers:{'User-Agent':'TuchengMap/1.0 (github.com/a0932384743/tucheng-digital-twin)'},signal:AbortSignal.timeout(60000)});
                   if(!resp.ok)throw Error(resp.status);
@@ -141,20 +148,26 @@ jobs:
                   pack(i,raw);
                   break;
                 }catch(e){console.log(i,server,e.message)}
-                await new Promise(r=>setTimeout(r,3500));
+                await new Promise(r=>setTimeout(r,14000));
               }
-              await new Promise(r=>setTimeout(r,1800));
+              await new Promise(r=>setTimeout(r,6000));
             }
           }
           main();
           JS
+          if [ "${{ inputs.refresh }}" != "true" ]; then
+            curl -fsSL "https://api.github.com/repos/$GITHUB_REPOSITORY/contents?ref=map-data" > existing.json || echo '[]' > existing.json
+          else
+            echo '[]' > existing.json
+          fi
           node compile.cjs
-          ls map/*.gz
+          if ! ls map/*.gz; then test "$(jq length existing.json)" -ge 13; fi
       - name: Publish static files on separate map-data branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          if ! ls map/*.gz; then exit 0; fi
           gh auth setup-git
           remote="https://github.com/$GITHUB_REPOSITORY.git"
           if git ls-remote --exit-code --heads "$remote" map-data; then
