@@ -696,7 +696,12 @@ $('simulate').onchange=()=>{
 };
 function arrange(){
   camera.updateMatrixWorld();
-  for(const mark of flatLayer.children)mark.visible=enabled[mark.userData.kind]!==false;
+  const streetView=camera.position.y<65;
+  for(const mark of flatLayer.children){
+    mark.visible=enabled[mark.userData.kind]!==false;
+    mark.material.depthTest=mark.children[0].material.depthTest=streetView;
+    mark.position.y=streetView ? .9 : 0;
+  }
   const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
   for(const item of picked?[picked,...labels.filter(l=>l!==picked)]:labels){
     const {point,el,priority,kind}=item;
@@ -845,6 +850,9 @@ function drawBrand(s,ctx,texture,mesh){
     const stretch=512*s.h/(112*s.w);
     const w=Math.min(wide?480:130,96*ratio*stretch),h=w/(ratio*stretch);
     ctx.fillStyle=color;ctx.fillRect(0,0,512,112);
+    if(file.includes('7-Eleven')){
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,152,112);
+    }
     ctx.drawImage(img,wide?(512-w)/2:76-w/2,(112-h)/2,w,h);
     if(!wide){
       ctx.fillStyle='#fff';ctx.font='bold 62px system-ui,sans-serif';
