@@ -157,6 +157,7 @@ function streetMesh(points,tags){
   }
   for(let i=0;i<normals.length;i++){
     const a=pts[i],b=pts[i+1],length=a.distanceTo(b);
+    reserveRoad(a,b,width);
     if(width>3)quad(shells,a,b,offsets[i],offsets[i+1],width/2+(major?1.35:.48),.67);
     quad(pavement,a,b,offsets[i],offsets[i+1],width/2,.82);
     if(major&&length>17&&tags.oneway!=='yes'){
@@ -200,7 +201,104 @@ function finishFacades(){
 
 const greenLayer=new T.Group();
 scene.add(greenLayer);
-const greenMats=[0x41ae77,0x76ad63,0x217c63].map(color=>new T.MeshBasicMaterial({color,side:T.DoubleSide}));
+// Reserve occupied space in a local two-metre grid before planting.
+const reserved=new Set();
+const tile=(x,z)=>Math.floor(x/2)+65536*Math.floor(z/2);
+function reserve(x,z,r){
+  for(let i=-r;i<=r;i+=2)for(let j=-r;j<=r;j+=2)
+    if(i*i+j*j<=(r+1)**2)reserved.add(tile(x+i,z+j));
+}
+function reserveRoad(a,b,width){
+  const n=Math.ceil(a.distanceTo(b)/1.5);
+  for(let i=0;i<=n;i++)reserve(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,Math.ceil(width/2)+1);
+}
+function reserveBlock(ring){
+  let y0=Infinity,y1=-Infinity;
+  for(const v of ring){y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}
+  for(let y=y0;y<=y1;y+=1.7){
+    const xs=[];
+    for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length];
+      if((a.y>y)!==(b.y>y))xs.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));
+    }
+    xs.sort((a,b)=>a-b);
+    for(let i=0;i+1<xs.length;i+=2)for(let x=xs[i]-1;x<=xs[i+1]+1;x+=1.7)reserved.add(tile(x,-y));
+  }
+}
+function lawnTexture(){
+  const c=document.createElement('canvas');
+  c.width=c.height=256;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#e5e9d9';ctx.fillRect(0,0,256,256);
+  let s=227;
+  for(let i=0;i<13000;i++){
+    s=(Math.imul(1664525,s)+1013904223)>>>0;
+    ctx.fillStyle=s&256?'#ffffff44':'#466b4230';
+    ctx.fillRect(s>>>24,(s>>>12)&255,1+(s&3),1);
+  }
+  const texture=new T.CanvasTexture(c);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.repeat.set(1/34,1/34);
+  texture.colorSpace=T.SRGBColorSpace;
+  return texture;
+}
+const grass=lawnTexture();
+function grove(trees,random){
+  const branches=[],leaves=[],shadows=[],detail=[];
+  const up=new T.Vector3(0,1,0),vector=(x,y,z)=>new T.Vector3(x,y,z);
+  function put(bucket,position,scale,rotation,color){
+    bucket.push([new T.Matrix4().compose(position,rotation,scale),color]);
+  }
+  function limb(a,b,r){
+    const dir=b.clone().sub(a);
+    put(branches,a.clone().lerp(b,.5),vector(r,dir.length(),r),new T.Quaternion().setFromUnitVectors(up,dir.normalize()),new T.Color(0x77513b));
+  }
+  for(const [x,z,r,base] of trees){
+    const style=random(),slim=style<.2,shrub=style>.89;
+    const h=r*(shrub ? 0.8:slim?3.9:2.65),w=r*(shrub ? 0.72:slim ? 0.6:1);
+    const root=vector(x,base,z),top=vector(x,base+h*.69,z);
+    const hue=.21+random()*.16,l=.27+random()*.13;
+    if(!shrub)limb(root,top,Math.max(.12,w*.105));
+    const phase=random()*Math.PI*2;
+    for(let i=0;i<6;i++){
+      const a=phase+i*2.4,d=i===5?0:w*(.34+random()*.3);
+      const y=base+h*(i===5 ? 0.81:.46+i*.056);
+      const center=vector(x+Math.cos(a)*d,y,z+Math.sin(a)*d);
+      if(!shrub&&i<3)limb(root.clone().lerp(top,.41),center,w*.043);
+      const rot=new T.Quaternion().setFromAxisAngle(up,a);
+      const radius=w*(.48+random()*.22);
+      const color=new T.Color().setHSL(hue+.018*Math.cos(a),.43+random()*.18,l+i*.023);
+      put(leaves,center,vector(radius,h*(slim ? 0.25:.20),radius*.94),rot,color);
+      const bud=center.clone().add(vector(Math.cos(a)*radius*.66,h*.12,Math.sin(a)*radius*.66));
+      put(detail,bud,vector(radius*.54,h*.1,radius*.56),rot,color.clone().multiplyScalar(1.24));
+    }
+    put(shadows,vector(x-h*.18,base+.036,z-h*.25),vector(w*3+h*.4,w*3+h*.55,1),
+      new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,0,.6)),new T.Color(0xffffff));
+  }
+  function batch(entries,geo,mat){
+    const mesh=new T.InstancedMesh(geo,mat,entries.length);
+    entries.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)});
+    greenLayer.add(mesh);
+    return mesh;
+  }
+  const bark=new T.MeshStandardMaterial({roughness:1});
+  const foliage=new T.MeshStandardMaterial({roughness:.92});
+  const trunks=batch(branches,new T.CylinderGeometry(.58,1,1,7),bark);
+  batch(leaves,new T.IcosahedronGeometry(1,1),foliage);
+  const buds=batch(detail,new T.DodecahedronGeometry(1,0),foliage);
+  const c=document.createElement('canvas');c.width=c.height=64;
+  const ctx=c.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'#071d1aca');g.addColorStop(.58,'#071d1a72');g.addColorStop(1,'#071d1a00');
+  ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+  batch(shadows,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));
+  function lod(){
+    const d=camera.position.distanceTo(controls.target);
+    buds.visible=d<440;
+    trunks.visible=d<900;
+  }
+  controls.addEventListener('change',lod);lod();
+}
+const greenMats=[0x418b68,0x729a63,0x215f52].map(color=>new T.MeshBasicMaterial({color,map:grass,side:T.DoubleSide}));
 $('green').onclick=()=>{
   const on=greenLayer.visible=!greenLayer.visible;
   $('green').textContent='綠地 '+(on?'ON':'OFF');
@@ -224,30 +322,26 @@ function plant(areas){
     patch.position.y=.25+kind*.15;
     greenLayer.add(patch);
     const w=max.x-min.x,h=max.y-min.y;
-    if(name && kind===0 && !targets.some(t=>t.name===name)) targets.push({name,x:min.x+w/2,z:-min.y-h/2,d:Math.max(140,Math.max(w,h)*1.45)});
+    if(name && kind===0 && !targets.some(t=>t.name===name)) targets.push({name,x:min.x+w/2,z:-min.y-h/2,d:Math.max(85,Math.max(w,h)*1.15)});
     // Sample canopy positions inside the triangulated footprint.
     if(kind===1) continue;
     const pos=geo.attributes.position,ix=geo.index;
     for(let i=0;i<ix.count && trees.length<limit;i+=3){
       const [a,b,c]=[0,1,2].map(k=>new T.Vector2().fromBufferAttribute(pos,ix.getX(i+k)));
       const area=Math.abs(b.clone().sub(a).cross(c.clone().sub(a)))/2;
-      const n=Math.floor(area/(kind===2?105:180)+random());
+      const n=Math.floor(area/(kind===2?44:87)+random());
       for(let j=0;j<n && trees.length<limit;j++){
         const u=Math.sqrt(random()),v=random();
         const q=a.clone().multiplyScalar(1-u).addScaledVector(b,u*(1-v)).addScaledVector(c,u*v);
-        trees.push([q.x,-q.y,2+random()*2.6]);
+        if(reserved.has(tile(q.x,-q.y)))continue;
+        const radius=1.65+random()*2.2;
+        reserve(q.x,-q.y,Math.ceil(radius*1.3));
+        trees.push([q.x,-q.y,radius,patch.position.y]);
       }
     }
   }
-  if(trees.length){
-    const canopy=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial(),trees.length);
-    const m=new T.Matrix4();
-    trees.forEach(([x,z,r],i)=>{
-      canopy.setMatrixAt(i,m.makeScale(r,1.35*r,r).setPosition(x,r*1.35+.6,z));
-      canopy.setColorAt(i,new T.Color([0x237953,0x55af63,0x33895d][i%3]));
-    });
-    greenLayer.add(canopy);
-  }
+  if(trees.length)grove(trees,random);
+  reserved.clear();
   picker.replaceChildren(new Option('綠地 '+areas.length+' 處 · 選擇公園',''));
   targets.sort((a,b)=>a.name.localeCompare(b.name,'zh-TW'));
   targets.forEach(({name},i)=>picker.add(new Option(name,String(i))));
@@ -257,6 +351,8 @@ function plant(areas){
     const {x,z,d}=targets[Number(picker.value)];
     if(!greenLayer.visible)$('green').click();
     focusAt(x,z,d);
+    camera.position.set(x+d*.44,d*.72,z+d*.96);
+    controls.update();
     picker.value='';
   };
 }
@@ -271,7 +367,7 @@ $('day').onclick=()=>{
   roofInk.color.set(daytime?0x3e617a:0x89b8cc);
   glassMat.color.set(daytime?0x50788f:0x18374b);
   lampMat.color.set(daytime?0x749bab:0xffd28c);
-  (daytime?[0x7ace82,0xacdb80,0x499b6a]:[0x41ae77,0x76ad63,0x217c63]).forEach((c,i)=>greenMats[i].color.set(c));
+  (daytime?[0x94ce76,0xb6d587,0x508d60]:[0x418b68,0x729a63,0x215f52]).forEach((c,i)=>greenMats[i].color.set(c));
   sun.intensity=daytime?3:2;
   $('day').textContent=daytime?'夜景':'日景';
 };
@@ -438,6 +534,7 @@ function draw(height,points,tags={},holes=[]){
   const shape=footprint(ring,holes);
   border(ring,height+.09,outlines);
   for(const h of shape.holes)border(h.getPoints(),height+.09,outlines);
+  reserveBlock(ring);
   facade(ring,height);
   const geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
   geo.rotateX(-Math.PI/2);
@@ -569,8 +666,8 @@ async function city(){
     flushMap();finishFacades();arrange();
     return;
   }
-  plant(areas);
   for(const [h,pts,tags,holes] of rows) draw(h,pts.map(project),tags,holes);
+  plant(areas);
   flushMap();
   finishFacades();
   labels.sort((a,b)=>b.priority-a.priority);
