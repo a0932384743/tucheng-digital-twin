@@ -164,12 +164,53 @@ jobs:
           fi
           node compile.cjs
           if ! ls map/*.gz; then test "$(jq length existing.json)" -ge 24; fi
+      - name: Collect named street-level shops along the line
+        run: |
+          set -eu
+          mkdir shops
+          sed '/function collectSignals/,$d' compile.cjs > shops.cjs
+          cat >>shops.cjs <<'JS'
+          const fs=require('node:fs'),gzip=require('node:zlib').gzipSync;
+          async function collect(){
+            for(let start=0;start<zones.length;start+=4){
+              const boxes=zones.slice(start,start+4).map(z=>z.box.split(',').map(Number));
+              const bounds=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...boxes.map(b=>b[k])));
+              const query='[out:json][timeout:40];(nwr[shop]('+bounds+');nwr[amenity~"^(restaurant|fast_food|cafe|bar|pharmacy|bank|ice_cream|pub)$"]('+bounds+'););out center;';
+              let elements;
+              for(const host of ['overpass-api.de','overpass.private.coffee','overpass.kumi.systems']){
+                try{
+                  const res=await fetch('https://'+host+'/api/interpreter?data='+encodeURIComponent(query),{signal:AbortSignal.timeout(54000)});
+                  if(!res.ok)throw Error(res.status);
+                  const body=await res.json();
+                  if(body.remark||!body.elements?.length)throw Error('incomplete');
+                  elements=body.elements;break;
+                }catch(e){console.log(host,e.message);await new Promise(r=>setTimeout(r,9000))}
+              }
+              if(!elements)throw Error('Missing shops near '+start);
+              boxes.forEach(([s,w,n,e],j)=>{
+                const shops=[];
+                for(const el of elements){
+                  const t=el.tags||{},name=t['name:zh-Hant']||t['name:zh']||t.name||t.brand;
+                  const {lon,lat}=el.center||el;
+                  if(!name||!(lon>=w&&lon<=e&&lat>=s&&lat<=n)||t.location==='underground'||t.shop==='vacant'||t.shop==='no'||(t.level&&!t.level.split(';').includes('0')))continue;
+                  shops.push([el.type[0]+el.id,lon,lat,name,t.shop||t.amenity]);
+                }
+                if(!shops.length)throw Error('Empty shops');
+                console.log(zones[start+j].name,shops.length);
+                fs.writeFileSync('shops/'+(start+j)+'.gz',gzip(JSON.stringify(shops)));
+              });
+              await new Promise(r=>setTimeout(r,5500));
+            }
+          }
+          collect();
+          JS
+          node shops.cjs
       - name: Publish static files on separate map-data branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          if ! ls map/*.gz; then exit 0; fi
+          test "$(ls shops/*.gz | wc -l)" = 23
           gh auth setup-git
           remote="https://github.com/$GITHUB_REPOSITORY.git"
           if git ls-remote --exit-code --heads "$remote" map-data; then
@@ -178,10 +219,12 @@ jobs:
             git init -b map-data static
             git -C static remote add origin "$remote"
           fi
-          cp map/*.gz static/
+          if compgen -G "map/*.gz" >/dev/null; then cp map/*.gz static/; fi
+          mkdir -p static/shops
+          cp shops/*.gz static/shops/
           cd static
           echo 'OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright — 500 m grid bundles, gzip JSON' > README.md
-          git add -- *.gz README.md
+          git add -- *.gz shops/*.gz README.md
           git diff --cached --quiet || git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh OSM station bundles'
           git push origin HEAD:map-data
           test "$(ls *.gz | wc -l)" = 23
