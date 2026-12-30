@@ -106,7 +106,7 @@ aside{z-index:4}
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
 <p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
-<footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　道路寬度、窗戶、植栽、車流及樓高含推估<br>
+<footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　門窗、路寬、植栽、車流與樓高含推估<br>
 <a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -204,38 +204,70 @@ function streetMesh(points,tags){
 }
 // Batch facade windows; limit density on large industrial buildings.
 const windowsData=[],glassMat=surface(0x18374b),lampMat=surface(0xffd28c),litData=[];
+const frames=[],doors=[],trim=surface(0x9aaebe),doorGlass=surface(0x24506a);
 function facade(ring,height){
-  if(height<5||windowsData.length>2600000)return;
-  const floors=Math.min(32,Math.round(height/3.2));
+  if(height<3||windowsData.length>2600000)return;
+  const floors=Math.max(1,Math.min(36,Math.round(height/3.25)));
+  const lengths=ring.map((a,i)=>a.distanceTo(ring[(i+1)%ring.length]));
+  const entrance=lengths.indexOf(Math.max(...lengths));
   for(let i=0;i<ring.length;i++){
-    const a=ring[i],b=ring[(i+1)%ring.length],len=a.distanceTo(b);
-    if(len<4.8)continue;
-    const count=Math.min(36,Math.floor(len/3.7)),floor=height/floors;
-    for(let j=0;j<count;j++){
-      const p=a.clone().lerp(b,(j+.24)/count),q=a.clone().lerp(b,(j+.76)/count);
+    const a=ring[i],b=ring[(i+1)%ring.length],len=lengths[i];
+    if(len<2.8)continue;
+    const bays=Math.min(36,Math.max(1,Math.floor(len/3.55))),floor=height/floors;
+    const ux=(b.x-a.x)/len,uz=(a.y-b.y)/len;
+    function pane(buffer,l,r,lo,hi){
+      const x=a.x+l*ux,z=-a.y+l*uz,X=a.x+r*ux,Z=-a.y+r*uz;
+      buffer.push(x,lo,z,X,lo,Z,x,hi,z,X,lo,Z,X,hi,Z,x,hi,z);
+    }
+    for(let j=0;j<bays;j++){
+      const mid=(j+.5)*len/bays,half=Math.min(1.3,len/bays*.31);
       for(let k=0;k<floors;k++){
-        const lo=(k+.32)*floor,hi=(k+.76)*floor;
-        const out=(i*17+j*7+k*3+Math.round(a.x))%9===0?litData:windowsData;
-        out.push(p.x,lo,-p.y,q.x,lo,-q.y,p.x,hi,-p.y,q.x,lo,-q.y,q.x,hi,-q.y,p.x,hi,-p.y);
+        if(i===entrance&&k===0&&j===Math.floor(bays/2)){
+          const w=Math.min(1.28,half+.17),h=Math.min(3.5,floor+.48);
+          pane(doors,mid-w,mid+w,.05,h);
+          for(const x of [mid-w,mid,mid+w])pane(frames,x-.065,x+.065,.05,h);
+          pane(frames,mid-w-.18,mid+w+.18,h-.2,h+.04);
+          pane(frames,mid-w,mid+w,1.02,1.12);
+          for(const x of [mid-.17,mid+.17])pane(litData,x-.045,x+.045,1.53,2.05);
+          continue;
+        }
+        if(height<4)continue;
+        const lo=(k+.33)*floor,hi=(k+.78)*floor;
+        const glass=Math.abs(i*17+j*7+k*3+Math.round(a.x))%7===0?litData:windowsData;
+        pane(glass,mid-half,mid+half,lo,hi);
+        pane(frames,mid-half-.06,mid+half+.06,lo-.10,lo+.02);
+        pane(frames,mid-.04,mid+.04,lo,hi);
       }
     }
   }
 }
-const facadeGroup=new T.Group();
-scene.add(facadeGroup);
-for(const mat of [glassMat,lampMat])Object.assign(mat,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+const facadeGroup=new T.Group(),frameGroup=new T.Group();
+scene.add(facadeGroup,frameGroup);
+for(const mat of [glassMat,lampMat,trim,doorGlass]){
+  const offset=mat===trim?-4:mat===doorGlass?-1:-2;
+  Object.assign(mat,{polygonOffset:true,polygonOffsetFactor:offset,polygonOffsetUnits:offset,transparent:true,depthWrite:false});
+}
 function finishFacades(){
-  for(const [values,mat] of [[windowsData,glassMat],[litData,lampMat]]){
+  for(const [values,mat] of [[windowsData,glassMat],[litData,lampMat],[doors,doorGlass],[frames,trim]]){
+    if(!values.length)continue;
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(values,3));
-    facadeGroup.add(new T.Mesh(geo,mat));
+    const part=new T.Mesh(geo,mat);
+    part.renderOrder=mat===trim?4:mat===doorGlass?2:3;
+    (mat===trim?frameGroup:facadeGroup).add(part);
     values.length=0;
   }
-  const toggle=()=>facadeGroup.visible=camera.position.distanceTo(controls.target)<650;
-  controls.addEventListener('change',toggle);
-  toggle();
 }
-
+function facadeLOD(){
+  const d=camera.position.distanceTo(controls.target);
+  const fade=(far,near)=>T.MathUtils.clamp((far-d)/(far-near),0,1);
+  glassMat.opacity=lampMat.opacity=doorGlass.opacity=fade(1150,620);
+  trim.opacity=fade(540,290);
+  facadeGroup.visible=glassMat.opacity>0;
+  frameGroup.visible=trim.opacity>0;
+}
+controls.addEventListener('change',facadeLOD);
+facadeLOD();
 const greenLayer=new T.Group();
 scene.add(greenLayer);
 // Reserve occupied space in a local two-metre grid before planting.
@@ -388,9 +420,7 @@ function plant(areas){
     if(!picker.value)return;
     const {x,z,d}=targets[Number(picker.value)];
     if(!greenLayer.visible)$('green').click();
-    focusAt(x,z,d);
-    camera.position.set(x+d*.44,d*.72,z+d*.96);
-    controls.update();
+    cancelTravel();fly(x,z,d);
     picker.value='';
   };
 }
@@ -471,14 +501,14 @@ for(const group of [shell,parts]){
 }
 scene.add(cars);
 const houses=[],labels=[],ray=new T.Raycaster(),canvas=renderer.domElement;
-const accent=new T.MeshStandardMaterial({color:0x48cdc4});
+const accent=new T.MeshStandardMaterial({color:0x48cdc4,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 $('near').onclick=()=>{
   const segment=paths.slice(0,160).map((_,i)=>paths[Math.floor(i*paths.length/Math.min(160,paths.length))])
     .sort((a,b)=>a.a.distanceTo(controls.target)-b.a.distanceTo(controls.target))[0];
   if(segment){
     if(!cars.visible)$('traffic').click();
     const v=segment.a.clone().lerp(segment.b,.5);
-    focusAt(v.x,v.z,50);
+    cancelTravel();fly(v.x,v.z,50);
   }
 };
 const enabled={homes:true,build:true,cycle:true,parking:true};
@@ -488,7 +518,7 @@ function showItem(item){
   $('locationInfo').textContent=item.info||item.title;
   if(item.priority===2){visit(stops.findIndex(([name])=>item.title.endsWith(name+'站')));return}
   if(!enabled[item.kind])$(item.kind).click();
-  focusAt(item.point.x,item.point.z,180);
+  travel(zoneAt(24.9731-item.point.z/111200,121.4443+item.point.x/100950),item.point.x,item.point.z,180);
   arrange();
 }
 function label(title,point,priority,info,kind='build'){
@@ -559,7 +589,7 @@ function newSignal(){
     if(!d)return;
     picked=null;
     $('locationInfo').textContent=signalInfo(d);
-    focusAt(d.point.x,d.point.z,95);
+    cancelTravel();fly(d.point.x,d.point.z,95);
   };
   $('signalMap').append(b);
   signalPool.push(b);
@@ -619,27 +649,30 @@ function arrange(){
       (x<panel.right+68&&y<panel.bottom+24)||occupied.length>32||
       (!priority&&camera.position.distanceTo(point)>600)||
       occupied.some(q=>Math.abs(q.x-x)<145&&Math.abs(q.y-y)<34);
-    el.hidden=hide;
+    if(el.hidden!==hide)el.hidden=hide;
     if(!hide){occupied.push({x,y});el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-100%)'}
   }
   placeSignals(occupied,panel);
 }
-controls.addEventListener('change',arrange);
+let arrangeTick=0;
+controls.addEventListener('change',()=>{
+  if(!arrangeTick)arrangeTick=requestAnimationFrame(()=>{arrangeTick=0;arrange()});
+});
 addEventListener('resize',arrange);
 let activeHouse;
 function clearInfo(){
-  if(activeHouse)activeHouse.material=buildings;
+  if(activeHouse){scene.remove(activeHouse);activeHouse.material=buildings}
   activeHouse=null;
   $('tip').hidden=true;
 }
 function inspect(e){
   clearInfo();
-  if(e.buttons)return;
+  if(e.buttons||movement)return;
   ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
   const hit=ray.intersectObjects(houses,false)[0];
   if(!hit)return;
   activeHouse=hit.object;
-  activeHouse.material=accent;
+  activeHouse.material=accent;scene.add(activeHouse);
   const tip=$('tip');
   tip.textContent=activeHouse.userData.info;
   tip.hidden=false;
@@ -676,7 +709,6 @@ function draw(height,points,tags={},holes=[]){
   const geo=new T.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
   geo.rotateX(-Math.PI/2);
   const mesh=new T.Mesh(geo,buildings);
-  scene.add(mesh);
   houses.push(mesh);
   geo.computeBoundingBox();
   const point=geo.boundingBox.getCenter(new T.Vector3()).setY(height+4);
@@ -740,6 +772,11 @@ async function streets(box){
   const basic='[out:json][timeout:20];(node[highway=traffic_signals]('+box+');way[building]('+box+');way[highway~"^(primary|secondary|tertiary|residential|unclassified)$"]('+box+');way[leisure~"^(park|garden|recreation_ground)$"]('+box+');way[landuse~"^(grass|forest|meadow|recreation_ground|village_green)$"]('+box+');way[natural~"^(wood|grassland)$"]('+box+'););out geom;';
   const query=basic.replace('primary|','trunk|primary|living_street|service|footway|cycleway|path|')
     .replace(');out geom;', 'rel[type=multipolygon][building]('+box+');rel[type=multipolygon][leisure~"^(park|garden)$"]('+box+');rel[type=multipolygon][landuse~"^(forest|grass|meadow)$"]('+box+'););out geom;');
+  const cacheKey='street-v2:'+box;
+  try{
+    const cache=JSON.parse(sessionStorage.getItem(cacheKey));
+    if(cache&&Date.now()-cache.time<3600000)return cache.value;
+  }catch{}
   const request=q=>data('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),28000);
   let response;
   try{
@@ -764,7 +801,10 @@ async function streets(box){
     rows.push([h,g.map(pt=>[pt.lon,pt.lat]),tags,holes,key]);
   }
   if(!rows.some(([h])=>!h))throw Error('No streets');
-  return {rows,areas,signals:collectSignals(response.elements)};
+  const value={rows,areas,signals:collectSignals(response.elements)};
+  const store=()=>{try{sessionStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),value}))}catch{}};
+  if(window.requestIdleCallback)requestIdleCallback(store);else setTimeout(store,500);
+  return value;
 }
 async function stations(){
   const parse=(rows,ntpc)=>{
@@ -800,14 +840,16 @@ async function stations(){
 }
 let totalParks=0;
 const zones=[
-  {name:'土城・海山',box:'24.965,121.435,24.991,121.458'},
-  {name:'亞東醫院',box:'24.991,121.441,25.004,121.466'},
-  {name:'府中・板橋',box:'25.004,121.447,25.022,121.475'}
+  {name:'土城',box:'24.965,121.435,24.981,121.458'},
+  {name:'海山',box:'24.979,121.435,24.993,121.458'},
+  {name:'亞東醫院',box:'24.991,121.441,25.005,121.466'},
+  {name:'府中',box:'25.003,121.447,25.013,121.475'},
+  {name:'板橋',box:'25.011,121.447,25.022,121.475'}
 ];
 const stops=[
- ['土城',121.444156,24.973183,0],['海山',121.448786,24.985339,0],
- ['亞東醫院',121.452409,24.997563,1],['府中',121.459183,25.008555,2],
- ['板橋',121.46251,25.014579,2]
+ ['土城',121.444156,24.973183,0],['海山',121.448786,24.985339,1],
+ ['亞東醫院',121.452409,24.997563,2],['府中',121.459183,25.008555,3],
+ ['板橋',121.46251,25.014579,4]
 ];
 const markers=[],gateMat=surface(0x2077d1),whiteMat=surface(0xe3f5ff);
 for(const [i,[name,lon,lat]] of stops.entries()){
@@ -833,26 +875,68 @@ for(const [i,[name,lon,lat]] of stops.entries()){
 }
 const loaded=new Set(),pending=new Map(),drawn=new Set(),parksAll=[];
 let selectedStop=0,activeZone=0;
+let journey=0,movement=null,fade=null,buildQueue=Promise.resolve(),retry=null;
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const picture=document.createElement('canvas');
+picture.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;display:none';
+document.body.append(picture);
+function dissolve(){
+  if(reduceMotion.matches||!loaded.size||!picture.animate)return;
+  if(fade)fade.cancel();
+  renderer.render(scene,camera);
+  picture.width=canvas.width;picture.height=canvas.height;
+  picture.getContext('2d').drawImage(canvas,0,0);
+  picture.style.display='block';
+  fade=picture.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(1.035)'}],{duration:600,easing:'ease-in-out'});
+  fade.onfinish=()=>{picture.style.display='none';picture.width=picture.height=1;fade=null};
+}
+function cancelTravel(){
+  journey++;movement=null;retry=null;
+  if(fade){fade.cancel();picture.style.display='none';fade=null}
+}
+controls.addEventListener('start',cancelTravel);
+function fly(x,z,d){
+  const target=new T.Vector3(x,0,z),end=new T.Vector3(x+d*.42,d,z+d*.76);
+  const dist=target.distanceTo(controls.target);
+  if(reduceMotion.matches){focusAt(x,z,d);return}
+  const jump=dist>800;
+  if(jump){dissolve();focusAt(x,z,d*1.18)}
+  movement={from:camera.position.clone(),start:controls.target.clone(),target,end,t:performance.now(),duration:jump?750:620};
+}
+function moveCamera(now){
+  if(!movement)return;
+  const m=movement,u=Math.max(0,Math.min(1,(now-m.t)/m.duration)),k=u*u*(3-2*u);
+  controls.target.lerpVectors(m.start,m.target,k);
+  camera.position.lerpVectors(m.from,m.end,k);
+  controls.update();
+  if(u===1)movement=null;
+}
+async function travel(z,x,y,d){
+  cancelTravel();
+  const key=journey;
+  if(z<0){fly(x,y,d);return}
+  activeZone=z;
+  retry=()=>travel(z,x,y,d);
+  if(!loaded.size&&!pending.size)focusAt(x,y,d);
+  await loadZone(z);
+  if(key!==journey||!loaded.has(z))return;
+  retry=null;
+  fly(x,y,d);
+}
 function visit(i){
   selectedStop=i;
-  const [name,lon,lat,z]=stops[i];
-  activeZone=z;
   picked=null;
   $('locationInfo').textContent='';
   for(const [j,b] of Array.from($('route').children).entries())b.setAttribute('aria-pressed',String(i===j));
   const v=markers[i].position;
-  focusAt(v.x,v.z,510);
-  arrange();
-  loadZone(z).then(()=>{
-    if(z===2&&activeZone===2&&!loaded.has(1))loadZone(1);
-  });
+  travel(i,v.x,v.z,405);
 }
 function setSource(z,message){
   if(z!==activeZone)return;
   $('source').textContent=zones[z].name+' · '+message;
   $('retryMap').hidden=!message.includes('失敗');
 }
-$('retryMap').onclick=()=>loadZone(activeZone);
+$('retryMap').onclick=()=>retry?retry():loadZone(activeZone);
 async function loadZone(z){
   if(loaded.has(z)){setSource(z,'OSM 街區');return}
   setSource(z,'正在載入街區…');
@@ -860,16 +944,36 @@ async function loadZone(z){
   const task=(async()=>{
     try{
       const {rows,areas,signals}=await streets(zones[z].box);
+      const work=buildQueue.then(async()=>{
       const fresh=rows.filter(r=>!drawn.has(r[4]));
-      // Let the browser repaint between geometry batches.
-      for(let i=0;i<fresh.length;i+=200){
-        for(const [h,pts,tags,holes,key] of fresh.slice(i,i+200)){
-          if(drawn.has(key))continue;
-          draw(h,pts.map(project),tags,holes);
-          drawn.add(key);
+      let start=performance.now();
+      const chunks=new Map();
+      for(const [h,pts,tags,holes,key] of fresh){
+        if(drawn.has(key))continue;
+        const prev=houses.length;
+        draw(h,pts.map(project),tags,holes);
+        if(houses.length>prev){
+          const geo=houses.at(-1).geometry;
+          const tileId=Math.floor(geo.boundingBox.min.x/220)+','+Math.floor(geo.boundingBox.min.z/220);
+          if(!chunks.has(tileId))chunks.set(tileId,[]);
+          chunks.get(tileId).push(geo);
         }
-        if(i+200<fresh.length)await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
+        drawn.add(key);
+        if(performance.now()-start>6){
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          start=performance.now();
+        }
       }
+      const blocks=new T.Group();
+      for(const list of chunks.values()){
+        blocks.add(new T.Mesh(mergeGeometries(list),buildings));
+        if(performance.now()-start>6){
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          start=performance.now();
+        }
+      }
+      if(!movement&&z!==activeZone&&!retry)dissolve();
+      scene.add(blocks);
       const patches=areas.filter(a=>!drawn.has(a.key));
       for(const a of patches)drawn.add(a.key);
       for(const d of signals)signalData.set(d.id,{...d,point:project([d.lon,d.lat]).setY(5)});
@@ -878,6 +982,9 @@ async function loadZone(z){
       labels.sort((a,b)=>b.priority-a.priority);
       loaded.add(z);
       arrange();setSource(z,'OSM 街區');
+      });
+      buildQueue=work.catch(()=>{});
+      await work;
     }catch(err){
       console.warn('Map region',z,err);
       setSource(z,'圖資載入失敗');
@@ -888,10 +995,12 @@ async function loadZone(z){
 }
 // Exact device coordinates stay in this page. Fetch only the existing fixed zone boxes.
 function zoneAt(lat,lon){
-  return zones.findIndex(({box})=>{
+  const candidates=zones.map(({box},i)=>{
     const [s,w,n,e]=box.split(',').map(Number);
-    return lat>=s&&lat<=n&&lon>=w&&lon<=e;
+    return lat>=s&&lat<=n&&lon>=w&&lon<=e?Math.hypot((stops[i][1]-lon)*.91,stops[i][2]-lat):Infinity;
   });
+  const best=Math.min(...candidates);
+  return Number.isFinite(best)?candidates.indexOf(best):-1;
 }
 function nearestStop(lat,lon){
   return stops.map(([name,x,y])=>({name,meters:Math.round(Math.hypot((lon-x)*100950,(lat-y)*111200))}))
@@ -924,8 +1033,8 @@ function centerFix(){
   $('locationInfo').textContent='';
   for(const b of $('route').children)b.setAttribute('aria-pressed','false');
   activeZone=zone;
-  focusAt(point.x,point.z,Math.max(105,Math.min(820,radius*3)));
-  locateOverlay();arrange();loadZone(zone);
+  travel(zone,point.x,point.z,Math.max(105,Math.min(820,radius*3)));
+  locateOverlay();arrange();
 }
 function clearFix(){
   geoRequest++;
@@ -984,10 +1093,25 @@ controls.addEventListener('change',locateOverlay);
 addEventListener('resize',locateOverlay);
 locateOverlay();
 
-let panTimer;
+let panTimer,lastCheck=0;
+function approach(){
+  if(movement||retry||performance.now()-lastCheck<150)return;
+  lastCheck=performance.now();
+  const {x,z}=controls.target;
+  for(const j of [activeZone-1,activeZone+1]){
+    if(!zones[j]||loaded.has(j)||pending.has(j))continue;
+    const [s,w,n,e]=zones[j].box.split(',').map(Number);
+    const lat=24.9731-z/111200,lon=121.4443+x/100950;
+    const margin=Math.min(370,camera.position.distanceTo(controls.target)*.58);
+    if(lon>w&&lon<e&&Math.max(s-lat,lat-n)*111200<margin)loadZone(j);
+  }
+}
 controls.addEventListener('change',()=>{
+  approach();
   clearTimeout(panTimer);
   panTimer=setTimeout(()=>{
+    if(movement||retry)return;
+    approach();
     const {x,z}=controls.target;
     const lat=24.9731-z/111200,lon=121.4443+x/100950;
     const i=zoneAt(lat,lon);
@@ -995,7 +1119,7 @@ controls.addEventListener('change',()=>{
       activeZone=i;loadZone(i);
       for(const b of $('route').children)b.setAttribute('aria-pressed','false');
     }
-  },240);
+  },100);
 });
 const dummy=new T.Object3D();
 const center=new T.Mesh(new T.RingGeometry(22,26,48),new T.MeshBasicMaterial({color:0x65ffe7,side:T.DoubleSide}));
@@ -1003,6 +1127,7 @@ center.rotation.x=-Math.PI/2;
 center.position.y=4;
 scene.add(center);
 renderer.setAnimationLoop(ms=>{
+  moveCamera(ms);
   const count=Math.min(paths.length,160);
   for(const mesh of cars.children)mesh.count=count;
   for(let i=0;cars.visible && i<count;i++){
