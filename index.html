@@ -123,7 +123,7 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
-<p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
+<p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
 <div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
 <div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
@@ -165,7 +165,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 document.body.append(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.maxPolarAngle=1.49;
-controls.minDistance=28;
+controls.minDistance=7;
 function resize(){
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;
@@ -691,7 +691,7 @@ function arrange(){
     if(priority!==2&&!!item.below!==underground){el.hidden=true;continue}
     if(priority!==2&&!enabled[kind]){el.hidden=true;continue;}
     const v=point.clone().project(camera),x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2;
-    const hide=v.z<0||v.z>1||x<67||x>innerWidth-67||y<32||y>innerHeight-54||
+    const hide=(camera.position.distanceTo(controls.target)<24&&Math.abs(x-innerWidth/2)<innerWidth*.29&&Math.abs(y-innerHeight/2)<90)||v.z<0||v.z>1||x<67||x>innerWidth-67||y<32||y>innerHeight-54||
       (x<panel.right+68&&y<panel.bottom+24)||occupied.length>32||
       (!priority&&camera.position.distanceTo(point)>600)||
       occupied.some(q=>Math.abs(q.x-x)<145&&Math.abs(q.y-y)<34);
@@ -734,6 +734,124 @@ $('traffic').onclick=()=>{
   cars.visible=!cars.visible;
   $('traffic').textContent='模擬車流 '+(cars.visible?'ON':'OFF');
 };
+const shopGrid=new Map(),shopSigns=[],shopIDs=new Set(),shopZones=new Map(),visibleSigns=new Map();
+const shopKey=(x,y)=>Math.floor(x/80)+','+Math.floor(y/80);
+function registerShopWall(mesh,ring,shape,height,tags){
+  const box=mesh.geometry.boundingBox;
+  const building={mesh,ring,holes:shape.holes.map(h=>h.getPoints()),height,slots:[],area:Math.abs(T.ShapeUtils.area(ring))};
+  const name=tags['name:zh']||tags.name||tags.brand;
+  if(name&&!name.includes('地下')&&(tags.brand||['retail','hotel','kiosk','supermarket'].includes(tags.building))){
+    const edge=ring.map((a,i)=>[a,ring[(i+1)%ring.length]]).sort(([a,b],[c,d])=>d.distanceTo(c)-a.distanceTo(b))[0];
+    const mid=edge[0].clone().lerp(edge[1],.5);
+    matchShop(['building:'+mesh.id,121.4443+mid.x/100950,24.9731+mid.y/111200,name,tags.building],building);
+  }
+  for(let x=Math.floor(box.min.x/80);x<=Math.floor(box.max.x/80);x++)
+    for(let y=Math.floor(-box.max.z/80);y<=Math.floor(-box.min.z/80);y++){
+      const key=x+','+y;
+      if(!shopGrid.has(key))shopGrid.set(key,[]);
+      shopGrid.get(key).push(building);
+    }
+}
+function shopInside(r,p){
+  let ok=false;
+  for(let i=0,j=r.length-1;i<r.length;j=i++){
+    const a=r[i],b=r[j];
+    if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)ok=!ok;
+  }
+  return ok;
+}
+function matchShop([id,lon,lat,name,kind],known){
+  if(shopIDs.has(id))return;
+  const p=new T.Vector2((lon-121.4443)*100950,(lat-24.9731)*111200);
+  const house=known||(shopGrid.get(shopKey(p.x,p.y))||[]).filter(h=>shopInside(h.ring,p)&&!h.holes.some(r=>shopInside(r,p))).sort((a,b)=>a.area-b.area)[0];
+  if(!house||house.slots.some(s=>s.name===name))return;
+  const {ring,height,slots}=house;
+  const winding=Math.sign(T.ShapeUtils.area(ring));
+  let best;
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i],edge=ring[(i+1)%ring.length].clone().sub(a),len=edge.length();
+    if(len<3.4)continue;
+    edge.normalize();
+    const w=Math.min(11,len-.5,Math.max(5,[...name].length*1.65));
+    const mid=T.MathUtils.clamp(p.clone().sub(a).dot(edge),w/2+.2,len-w/2-.2);
+    const q=a.clone().addScaledVector(edge,mid),dist=q.distanceTo(p);
+    if(dist>32||best&&best.dist<=dist||slots.some(s=>s.i===i&&Math.abs(s.mid-mid)<(s.w+w)/2+.2))continue;
+    const normal=new T.Vector3(edge.y*winding,0,edge.x*winding);
+    const h=Math.min(1.95,w/3,height*.35);
+    const pos=new T.Vector3(q.x,Math.min(4.3,height-h/2-.08),-q.y).addScaledVector(normal,.19);
+    best={i,mid,w,h,dist,pos,normal,name,kind};
+  }
+  if(!best)return;
+  shopIDs.add(id);slots.push(best);shopSigns.push(best);
+  house.mesh.userData.info+='\n店家 · '+name+'（OSM 位置推估）';
+}
+function refreshShopCount(){
+  const count=shopZones.has(activeZone)?localSigns(activeZone).length:undefined;
+  $('shopView').disabled=!(count>0);
+  $('shopCount').textContent=count===undefined?'載入商家中…':'本站配對 '+count+' 面招牌 · 位置示意';
+}
+async function loadShops(z){
+  shopZones.set(z,localSigns(z).length);refreshShopCount();updateSigns();
+  try{
+    const r=await fetch('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/map-data/shops/'+z+'.gz',{signal:AbortSignal.timeout(14000)});
+    if(!r.ok)throw Error(r.status);
+    const rows=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    rows.forEach(row=>matchShop(row));
+  }catch{ /* Keep shops named directly on building footprints. */ }
+  shopZones.set(z,localSigns(z).length);
+  updateSigns();refreshShopCount();
+}
+function localSigns(z){
+  const [south,west,north,east]=zones[z].box.split(',').map(Number);
+  return shopSigns.filter(({pos})=>{
+    const lon=121.4443+pos.x/100950,lat=24.9731-pos.z/111200;
+    return lon>=west&&lon<=east&&lat>=south&&lat<=north;
+  });
+}
+function makeSign(s){
+  const c=document.createElement('canvas');c.width=512;c.height=112;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle=({cafe:'#764029',restaurant:'#b63328',fast_food:'#bc3721',convenience:'#00664f',pharmacy:'#117668',bank:'#164885'})[s.kind]||'#203550';
+  ctx.fillRect(0,0,512,112);ctx.strokeStyle='#ffd88e';ctx.lineWidth=4;ctx.strokeRect(5,5,502,102);
+  ctx.fillStyle='#fff9e8';ctx.font='bold 68px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(s.name,256,54,470);
+  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  const mesh=new T.Mesh(new T.PlaneGeometry(s.w,s.h),new T.MeshBasicMaterial({map:texture}));
+  mesh.position.copy(s.pos);mesh.rotation.y=Math.atan2(s.normal.x,s.normal.z);
+  scene.add(mesh);return mesh;
+}
+function updateSigns(){
+  const wanted=new Set(!underground&&$('shopToggle').checked?shopSigns.filter(s=>s.pos.distanceToSquared(camera.position)<320**2&&s.normal.dot(camera.position.clone().sub(s.pos))>0)
+    .sort((a,b)=>a.pos.distanceToSquared(camera.position)-b.pos.distanceToSquared(camera.position)).slice(0,48):[]);
+  for(const [s,m] of visibleSigns)if(!wanted.has(s)){
+    scene.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose();visibleSigns.delete(s);
+  }
+  for(const s of wanted)if(!visibleSigns.has(s))visibleSigns.set(s,makeSign(s));
+}
+let shopTimer;
+controls.addEventListener('change',()=>{clearTimeout(shopTimer);shopTimer=setTimeout(updateSigns,90)});
+$('shopToggle').onchange=updateSigns;
+let shopCursor=0;
+$('shopView').onclick=()=>{
+  const list=localSigns(activeZone).sort((a,b)=>a.pos.distanceToSquared(markers[activeZone].position)-b.pos.distanceToSquared(markers[activeZone].position));
+  if(!list.length)return;
+  let s,range;
+  const candidates=houses.filter(h=>h.geometry.boundingBox.distanceToPoint(markers[activeZone].position)<2300);
+  for(let k=0;k<Math.min(list.length,15);k++){
+    s=list[shopCursor++%list.length];
+    const direction=s.normal.clone().setY(.26).normalize();
+    const sight=new T.Raycaster(s.pos,direction,0,28);
+    const hit=sight.intersectObjects(candidates.filter(h=>sight.ray.intersectsBox(h.geometry.boundingBox)),false)[0];
+    range=hit?Math.min(19,hit.distance-1.5):19;
+    if(range>=8)break;
+  }
+  range=Math.max(7,range);
+  cancelTravel();setDepth(false);dissolve();$('shopToggle').checked=true;
+  controls.target.copy(s.pos);camera.position.copy(s.pos).addScaledVector(s.normal,range);camera.position.y+=range*.26;
+  controls.update();updateSigns();
+  $('locationInfo').textContent=s.name+' · OpenStreetMap 店家，招牌為示意';
+};
+
 function draw(height,points,tags={},holes=[]){
   if(!height){
     streetMesh(points,tags);
@@ -770,6 +888,7 @@ function draw(height,points,tags={},holes=[]){
   const mesh=new T.Mesh(geo,buildings);
   houses.push(mesh);
   geo.computeBoundingBox();
+  registerShopWall(mesh,ring,shape,height,tags);
   const point=geo.boundingBox.getCenter(new T.Vector3()).setY(height+4);
   const name=tags['name:zh']||tags.name||tags.brand;
   const address=['addr:street','addr:housenumber'].map(k=>tags[k]||'').join('');
@@ -1115,6 +1234,7 @@ function yieldBuild(){
   return new Promise(resolve=>setTimeout(resolve,0));
 }
 async function loadZone(z){
+  if(z===activeZone){shopCursor=0;refreshShopCount()}
   if(loaded.has(z)){setSource(z,'OSM 街區 · 已載入');return}
   progressZone(z,'正在載入街區…',4);
   if(pending.has(z))return pending.get(z);
@@ -1174,7 +1294,7 @@ async function loadZone(z){
       plant(patches);
       flushMap();finishFacades();
       labels.sort((a,b)=>b.priority-a.priority);
-      loaded.add(z);
+      loaded.add(z);loadShops(z);
       const seconds=((performance.now()-began)/1000).toFixed(2);
       statsByZone.set(z,source+' · '+seconds+' 秒'+(cells?' · '+cells+' 格':''));
       arrange();setSource(z,'OSM 街區 · '+source+' '+seconds+' 秒');
@@ -1519,7 +1639,7 @@ applyLots(new Map(),'讀取車位中');
 refreshLots();
 function setDepth(value){
   if(value===underground)return;
-  dissolve();clearInfo();picked=null;underground=value;
+  dissolve();clearInfo();picked=null;underground=value;updateSigns();
   document.body.classList.toggle('below',value);
   $('depthNote').hidden=!value;
   $('above').setAttribute('aria-pressed',String(!value));
