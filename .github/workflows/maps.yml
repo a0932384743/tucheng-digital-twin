@@ -165,17 +165,23 @@ jobs:
           node compile.cjs
           if ! ls map/*.gz; then test "$(jq length existing.json)" -ge 24; fi
       - name: Collect named street-level shops along the line
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REFRESH: ${{ inputs.refresh }}
         run: |
           set -eu
           mkdir shops
+          gh api "repos/$GITHUB_REPOSITORY/contents/shops?ref=map-data" --jq '.[].name' > existing-shops || true
           sed '/function collectSignals/,$d' compile.cjs > shops.cjs
           cat >>shops.cjs <<'JS'
           const fs=require('node:fs'),gzip=require('node:zlib').gzipSync;
           async function collect(){
-            for(let start=0;start<zones.length;start+=4){
+            const existing=new Set(fs.readFileSync('existing-shops','utf8').split('\n'));
+            for(const start of [16,20,0,4,8,12]){
               const boxes=zones.slice(start,start+4).map(z=>z.box.split(',').map(Number));
+              if(process.env.REFRESH!=='true'&&boxes.every((_,i)=>existing.has((start+i)+'.gz')))continue;
               const bounds=[0,1,2,3].map(k=>(k<2?Math.min:Math.max)(...boxes.map(b=>b[k])));
-              const query='[out:json][timeout:40];(nwr[shop]('+bounds+');nwr[amenity~"^(restaurant|fast_food|cafe|bar|pharmacy|bank|ice_cream|pub)$"]('+bounds+'););out center;';
+              const query='[out:json][timeout:40];(node[shop][name]('+bounds+');node[name][amenity~"^(restaurant|fast_food|cafe|bar|pharmacy|bank|ice_cream|pub)$"]('+bounds+'););out body;';
               let elements;
               for(const host of ['overpass-api.de','overpass.private.coffee','overpass.kumi.systems']){
                 try{
@@ -186,7 +192,7 @@ jobs:
                   elements=body.elements;break;
                 }catch(e){console.log(host,e.message);await new Promise(r=>setTimeout(r,16000))}
               }
-              if(!elements)throw Error('Missing shops near '+start);
+              if(!elements){console.warn('Missing shops near '+start);continue}
               boxes.forEach(([s,w,n,e],j)=>{
                 const shops=[];
                 for(const el of elements){
@@ -210,7 +216,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          test "$(ls shops/*.gz | wc -l)" = 23
           gh auth setup-git
           remote="https://github.com/$GITHUB_REPOSITORY.git"
           if git ls-remote --exit-code --heads "$remote" map-data; then
@@ -221,10 +226,11 @@ jobs:
           fi
           if compgen -G "map/*.gz" >/dev/null; then cp map/*.gz static/; fi
           mkdir -p static/shops
-          cp shops/*.gz static/shops/
+          if compgen -G "shops/*.gz" >/dev/null; then cp shops/*.gz static/shops/; fi
           cd static
           echo 'OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright — 500 m grid bundles, gzip JSON' > README.md
-          git add -- *.gz shops/*.gz README.md
+          git add -- *.gz shops/ README.md
           git diff --cached --quiet || git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Refresh OSM station bundles'
           git push origin HEAD:map-data
           test "$(ls *.gz | wc -l)" = 23
+          test "$(ls shops/*.gz | wc -l)" = 23
