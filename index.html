@@ -123,7 +123,7 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
-<p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
+<div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="板南線快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
 <div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
 <div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
@@ -154,6 +154,18 @@ lower.background=new T.Color(0x071726);
 lower.fog=new T.FogExp2(0x071726,.00038);
 const grid=new T.GridHelper(30000,1200,0x315573,0x16324b);
 grid.position.set(7600,-32,-4000);lower.add(grid);
+const flatLayer=new T.Group();
+scene.add(flatLayer);
+function flatMark(geometry,color,x=0,z=0,angle=0,kind='station'){
+  geometry.rotateX(-Math.PI/2);
+  const style={color,transparent:true,depthWrite:false,depthTest:false};
+  const mark=new T.Mesh(geometry,new T.MeshBasicMaterial({...style,side:T.DoubleSide,opacity:.16}));
+  const line=new T.LineSegments(new T.EdgesGeometry(geometry),new T.LineBasicMaterial({...style,opacity:.91}));
+  mark.renderOrder=5;line.renderOrder=6;
+  mark.add(line);mark.userData.kind=kind;
+  mark.position.set(x,0,z);mark.rotation.y=angle;
+  flatLayer.add(mark);
+}
 function volume(x,z,w,d,y,h,color,angle=0){
   const block=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color,transparent:true,opacity:.62}));
   block.position.set(x,y,z);block.rotation.y=angle;
@@ -557,7 +569,7 @@ $('near').onclick=()=>{
 const enabled={homes:true,build:true,cycle:true,parking:true};
 let picked=null;
 function showItem(item){
-  if(item.priority!==2)setDepth(!!item.below);
+  if(item.priority!==2&&!item.below)setDepth(false);
   picked=item;
   $('locationInfo').textContent=item.info||item.title;
   if(item.priority===2){visit(stops.findIndex(([name])=>item.title.endsWith(name+'站')));return}
@@ -684,11 +696,12 @@ $('simulate').onchange=()=>{
 };
 function arrange(){
   camera.updateMatrixWorld();
+  for(const mark of flatLayer.children)mark.visible=enabled[mark.userData.kind]!==false;
   const occupied=[],panel=document.querySelector('aside').getBoundingClientRect();
   for(const item of picked?[picked,...labels.filter(l=>l!==picked)]:labels){
     const {point,el,priority,kind}=item;
     if(occupied.length>32){if(!el.hidden)el.hidden=true;continue}
-    if(priority!==2&&!!item.below!==underground){el.hidden=true;continue}
+    if(priority!==2&&(underground?!item.below:item.below&&!flatLayer.visible)){el.hidden=true;continue}
     if(priority!==2&&!enabled[kind]){el.hidden=true;continue;}
     const v=point.clone().project(camera),x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2;
     const hide=(camera.position.distanceTo(controls.target)<24&&Math.abs(x-innerWidth/2)<innerWidth*.29&&Math.abs(y-innerHeight/2)<90)||v.z<0||v.z>1||x<67||x>innerWidth-67||y<32||y>innerHeight-54||
@@ -808,6 +821,38 @@ function localSigns(z){
     return lon>=west&&lon<=east&&lat>=south&&lat<=north;
   });
 }
+// Wikimedia Commons, public-domain logo files. Trademarks belong to their respective owners.
+const brandImages=new Map();
+const brandFiles=[
+  [/^(7[- ]?eleven|統一超商)(?:$|[ (（])/i,'e/e0/7-Eleven_logo_2021.svg','#00664f'],
+  [/^(全家便利商店|全家|FamilyMart)(?:$|[ (（])/i,'3/31/FamilyMart_Logo_%282016-%29.svg','#fff'],
+  [/^(麥當勞|McDonald[’']?s)(?:$|[ (（])/i,'3/36/McDonald%27s_Golden_Arches.svg','#b71c22']
+];
+function drawBrand(s,ctx,texture,mesh){
+  const brand=brandFiles.find(([pattern])=>pattern.test(s.name.trim()));
+  if(!brand)return;
+  const [,file,color]=brand;
+  if(!brandImages.has(file)){
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.referrerPolicy='no-referrer';
+    img.src='https://upload.wikimedia.org/wikipedia/commons/'+file;
+    brandImages.set(file,img.decode().then(()=>img).catch(()=>null));
+  }
+  brandImages.get(file).then(img=>{
+    if(!img||visibleSigns.get(s)!==mesh)return;
+    const ratio=img.naturalWidth/img.naturalHeight,wide=ratio>2;
+    const stretch=512*s.h/(112*s.w);
+    const w=Math.min(wide?480:130,96*ratio*stretch),h=w/(ratio*stretch);
+    ctx.fillStyle=color;ctx.fillRect(0,0,512,112);
+    ctx.drawImage(img,wide?(512-w)/2:76-w/2,(112-h)/2,w,h);
+    if(!wide){
+      ctx.fillStyle='#fff';ctx.font='bold 62px system-ui,sans-serif';
+      ctx.fillText(s.name,318,55,344);
+    }
+    texture.needsUpdate=true;
+  });
+}
 function makeSign(s){
   const c=document.createElement('canvas');c.width=512;c.height=112;
   const ctx=c.getContext('2d');
@@ -818,7 +863,7 @@ function makeSign(s){
   const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
   const mesh=new T.Mesh(new T.PlaneGeometry(s.w,s.h),new T.MeshBasicMaterial({map:texture}));
   mesh.position.copy(s.pos);mesh.rotation.y=Math.atan2(s.normal.x,s.normal.z);
-  scene.add(mesh);return mesh;
+  scene.add(mesh);drawBrand(s,ctx,texture,mesh);return mesh;
 }
 function updateSigns(){
   const wanted=new Set(!underground&&$('shopToggle').checked?shopSigns.filter(s=>s.pos.distanceToSquared(camera.position)<320**2&&s.normal.dot(camera.position.clone().sub(s.pos))>0)
@@ -876,7 +921,8 @@ function draw(height,points,tags={},holes=[]){
     shell.computeBoundingBox();
     const title=tags['name:zh']||tags.name||'地下建物';
     const item=label(title,shell.boundingBox.getCenter(new T.Vector3()).setY(-1),1.65,title+' · OSM 地下標記，深度估算');
-    item.below=true;
+    item.below=true;item.point.y=0;
+    flatMark(new T.ShapeGeometry(shape),0xc7a3ff,0,0,0,'build');
     if(buried)return;
   }
   border(ring,height+.09,outlines);
@@ -1133,10 +1179,11 @@ const zones=[
  '25.026,121.462,25.038,121.487','25.028,121.485,25.041,121.506',
  '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527',"25.038246,121.515133,25.051246,121.531133","25.035523,121.525107,25.048523,121.541107","25.035284,121.536863,25.048284,121.552863","25.034822,121.543654,25.047822,121.559654","25.034599,121.549988,25.047599,121.565988","25.034492,121.557180,25.047492,121.573180","25.034507,121.568419,25.047507,121.584419","25.038748,121.574961,25.051748,121.590961","25.043961,121.585268,25.056961,121.601268","25.045314,121.598042,25.058314,121.614042","25.048788,121.609500,25.061788,121.625500"
 ].map((box,i)=>({name:stops[i][0],box}));
-const markers=[],gateMat=surface(0x2077d1),whiteMat=surface(0xe3f5ff);
+const markers=[];
 for(const [i,[name,lon,lat]] of stops.entries()){
   const pt=project([lon,lat]),code='BL'+String(i+1).padStart(2,'0');
-  label(code+'  '+name+'站',pt.clone().setY(25),2,'捷運'+name+'站 · 板南線 '+code);
+  const station=label(code+'  '+name+'站',pt.clone().setY(0),2,'捷運'+name+'站 · 板南線 '+code+' · 地下車站範圍示意');
+  station.el.textContent='↓ '+station.title;
   const other=markers.at(-1)?.position||project(stops[1].slice(1));
   const dx=other.x-pt.x,dz=other.z-pt.z,angle=Math.atan2(dx,dz);
   volume(pt.x,pt.z,42,148,-9,9,0x55e7ce,angle);
@@ -1144,15 +1191,7 @@ for(const [i,[name,lon,lat]] of stops.entries()){
   if(i)for(const offset of [-6,6])volume(pt.x+dx/2+offset*Math.cos(angle),pt.z+dz/2-offset*Math.sin(angle),4,Math.hypot(dx,dz),-21,4,0x309cff,angle);
   const marker=new T.Group();
   marker.position.copy(pt);
-  for(const [radius,y,mat] of [[14,.25,whiteMat],[11,.6,gateMat]]){
-    const ring=new T.Mesh(new T.CylinderGeometry(radius,radius,.36,48),mat);
-    ring.position.y=y;
-    marker.add(ring);
-  }
-  const mast=new T.Mesh(new T.CylinderGeometry(.6,.9,17,12),gateMat);
-  mast.position.y=9;marker.add(mast);
-  const cap=new T.Mesh(new T.OctahedronGeometry(3.4),whiteMat);
-  cap.position.y=18;marker.add(cap);
+  flatMark(new T.PlaneGeometry(42,148),0x1fead6,pt.x,pt.z,angle);
   scene.add(marker);markers.push(marker);
   const button=document.createElement('button');
   button.innerHTML='<small>'+code+'</small>'+name;
@@ -1556,7 +1595,8 @@ update();
 const lots=[["130092","俥亭員林平面停車場","15","0","小型車計時30元;","0~24時","新北市土城區中央路2段99號旁",121.44224,24.977787],["130103","土城中央二平面停車場","274","0","小型車計時60元;小型車月租2000元;","0~24時","新北市土城區中央路1段302號對面空地",121.443462,24.982004],["130109","Times土城中央路二段第2停車場","13","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區中央路2段21巷128號旁",121.445774,24.979159],["130011","捷運海山站轉乘停車場","63","99","小型車計時40元;小型車計時20元;小型車月租3500元;機車計次20元;機車月租300元;","0~24時","新北市土城區海山路39號B1",121.449172,24.986984],["130112","Times土城慶樂街停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區慶樂街2-1號旁",121.439555,24.972663],["130115","上源停車場","11","0","小型車計時30元;小型車月租3500元;","0~24時","新北市土城區青和街333號旁",121.457571,24.979944],["130070","金城平面停車場","63","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段與明德路1段交叉口",121.452852,24.979976],["130017","新北市土城區公所行政大樓前廣場停車場","44","74","小型車計時30元;","週一~週五上午8時~下午6時止、國定例假日不開放","新北市土城區金城路1段101號",121.443121,24.972264],["130071","學成公園地下停車場","179","22","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租月租300元;","0~24時","新北市土城區學成路81號B1~B3",121.450967,24.988405],["130072","員和公園地下停車場","53","10","小型車計時20元;小型車月租3500元;身障車月租2000元;機車免費;","0~24時","新北市土城區中央路2段59號B1",121.442987,24.978805],["130081","Times土城興城路停車場","47","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區興城路112號旁",121.44057,24.97141],["130091","Times土城金城路商場停車場","51","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區金城路2段90號",121.453591,24.980626],["130126","晉呈資產管理有限公司明德停車場","50","0","小型車計時100元;小型車月租5000元;","0~24時","新北市土城區明德路2段101號旁空地",121.450934,24.981337],["130132","土城區忠義公園地下停車場","57","0","小型車計時20元;小型車月租2500元;身障車月租1250元;","0~24時","新北市土城區忠義路74號B1、B2",121.440056,24.965244],["130131","Times土城清水路停車場","8","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路82號對面",121.456963,24.98183],["130130","Times土城清水路第2停車場","6","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路99巷9號對面",121.456852,24.982163],["130014","土城區綜合體育場附設停車場","58","0","小型車月租2000元;","0~24時","新北市土城區裕民路193-1號",121.453888,24.987131],["130134","員和青年社會住宅地下停車場","248","0","小型車計時50元;小型車月租2800元;","0~24時","新北市土城區莊園街155號B1~B3",121.448309,24.982455],["130056","土城區莒光四村平面停車場","313","36","小型車計時30元;小型車月租3000元;身障車月租2000元;機車計次10元;機車月租200元;身障機車月租100元;","0~24時","新北市土城區中央路1段189巷口南側",121.446472,24.987083],["130003","土城區員林平面停車場","46","0","小型車計時30元;小型車月租3300元;身障車月租1600元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中正路67巷26號對面",121.444102,24.976513],["130136","土城板院段平面停車場","47","38","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租300元;","0~24時","新北市土城區學府路1段23巷與99巷交叉口",121.457158,24.986563],["130137","新詠明德停車場","38","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段80號旁空地",121.453215,24.98039],["130010","捷運永寧站轉乘停車場","236","436","小型車計時20元;小型車計時10元;小型車月租2500元;身障車計時1250元;機車計次20元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區中央路3段105號",121.435901,24.966484],["130116","宏達經營管理顧問有限公司學士停車場","17","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學士路413號斜對面空地",121.446226,24.977081],["130099","萬應科技金城停車場","30","0","小型車計時30元;小型車月租2000元;","0~24時","新北市土城區金城路1段與學府路交叉口50公尺處",121.445915,24.97523],["130024","中央路加油站收費停車場","26","0","小型車月租5000元;","0~24時","新北市土城區中央路3段83號B1",121.438278,24.968053],["130141","Times土城福祥街停車場","74","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區福祥街39號對面",121.440689,24.979277],["130142","Times土城清水路第3停車場","9","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路50號旁",121.455594,24.981114],["130143","土城莊園停車場","220","141","小型車計時100元;小型車月租8000元;機車計時10元;機車月租500元;","0~24時","新北市土城區莊園街252號B1/1~141號機車位、B2/1~220號汽車位",121.447409,24.981216],["130114","城市車旅土城中華停車場","49","0","小型車計時80元;小型車月租5000元;","0~24時","新北市土城區中華路1段70巷15號旁空地",121.444168,24.988959],["130097","土城醫院停車場","801","540","小型車計時40元;小型車計時20元;機車計次30元;","0~24時","新北市土城區金城路2段6號B1~B3",121.448762,24.976393],["130004","土城區裕生立體停車場","177","0","小型車計時30元;小型車計時40元;小型車月租3500元;身障車月租1850元;","0~24時","新北市土城區裕生路106號",121.446578,24.984536],["130084","土城區中央公園地下停車場","318","459","小型車計時20元;小型車計時30元;小型車月租2700元;身障車月租1450元;機車計次20元;機車月租200元;身障機車月租100元;重型機車計時20元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中央路1段325之1號B1~B4",121.44385,24.98297],["130146","和停有限公司忠義場停車場","34","0","小型車計時80元;小型車月租6000元;","0~24時","新北市土城區忠義路16號旁空地",121.439531,24.965264],["130113","俥萊土城中華場停車場","13","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區中華路1段221號旁空地",121.442002,24.983618],["130147","土城學士停車場","75","22","小型車計時120元;小型車月租1萬元;機車計時20元;機車月租1000元;","0~24時","新北市土城區學士路153號旁空地",121.45131,24.980471],["130148","Times土城清水路第4停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路54號旁",121.455597,24.981156],["130149","宸原實業有限公司學海場停車場","62","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學海街160號斜對面空地",121.447974,24.978943],["130055","土城國民運動中心停車場","50","60","小型車計時20元;小型車月租4000元;機車計次10元;","0~24時","新北市土城區金城路2段247-1號B1",121.455465,24.985286],["130095","土城青福街停車場","43","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區青福街與青和街口東南側空地",121.457875,24.979166],["130138","土城RICH停車場","13","0","小型車月租5000元;","0~24時","新北市土城區金城路1段26號B1/12、16、17號及B2/1~7、9~11號車格位",121.441447,24.969447],["130121","新北高工地下停車場","217","733","小型車計時30元;小型車月租3700元;身障車月租1950元;機車計時10元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區海山路99號B1~B3",121.448783,24.98404],["130150","聚源土城明德場停車場","31","0","小型車計時40元;小型車月租4000元;","0~24時","新北市土城區學海街168號斜對面",121.448571,24.979347],["130093","土城區綜合球場平面停車場","36","0","小型車計時20元;小型車月租3500元;身障車月租1500元;","0~24時","新北市土城區明德路1段與清水路交叉口停車場",121.453665,24.979221]].map(([id,name,car,motor,fee,hours,address,x,y])=>{
   const item=label(name,project([x,y]).setY(27),1.85,'','parking');
   if(name.includes('地下')){
-    item.below=true;item.point.y=-2;
+    item.below=true;item.point.y=0;
+    flatMark(new T.PlaneGeometry(70,52),0xffb83f,item.point.x,item.point.z,0,'parking');
     volume(item.point.x,item.point.z,70,52,-9,12,0xffbf60);
   }
   return {id,name,car,motor,fee,hours,address,item};
@@ -1642,11 +1682,13 @@ function setDepth(value){
   dissolve();clearInfo();picked=null;underground=value;updateSigns();
   document.body.classList.toggle('below',value);
   $('depthNote').hidden=!value;
+  $('footprints').disabled=value;
   $('above').setAttribute('aria-pressed',String(!value));
   $('below').setAttribute('aria-pressed',String(value));
   $('locationInfo').textContent='';
   arrange();
 }
+$('footprints').onchange=()=>{flatLayer.visible=$('footprints').checked;arrange()};
 $('above').onclick=()=>setDepth(false);
 $('below').onclick=()=>setDepth(true);
 $('gps').onclick=()=> $('locate').click();
