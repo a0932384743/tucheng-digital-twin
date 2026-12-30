@@ -45,10 +45,13 @@ jobs:
           times['nt']=now().isoformat()
           print('New Taipei',len(values))
           try:
-              src=read('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.json')['data']
+              src=read('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.json?v='+str(int(time.time()//180)))['data']
               stamp=str(src['UPDATETIME']).strip().replace('/','-')
               print('Taipei feed stamp',stamp)
-              dt=datetime.datetime.fromisoformat(stamp)
+              if ' CST ' in stamp:
+                  dt=datetime.datetime.strptime(stamp,'%a %b %d %H:%M:%S CST %Y')
+              else:
+                  dt=datetime.datetime.fromisoformat(stamp)
               if dt.tzinfo is None:dt=dt.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8)))
               times['tp']=dt.isoformat()
               for row in src['park']:
