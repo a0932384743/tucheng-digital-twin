@@ -1,0 +1,60 @@
+name: Parking availability
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/parking.yml']
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+permissions:
+  contents: write
+concurrency: ntpc-parking
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read public New Taipei parking data
+        run: |
+          python3 - <<'PY'
+          import datetime, json, time, urllib.request
+          url = 'https://data.ntpc.gov.tw/api/datasets/e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?page={}&size=1000'
+          values = {}
+          for page in range(6):
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(url.format(page),timeout=10) as response:
+                          rows = json.load(response)
+                      if not isinstance(rows,list):
+                          raise ValueError('Expected an array')
+                      break
+                  except Exception:
+                      if attempt == 2:
+                          raise
+                      time.sleep(2)
+              for row in rows:
+                  key = str(row['ID']).zfill(6)
+                  value = str(row.get('AVAILABLECAR','')).strip()
+                  if key.isdigit() and key.startswith('13') and value.isdigit():
+                      values[key] = int(value)
+              if len(rows) < 1000:
+                  break
+          if not values:
+              raise ValueError('No valid parking data')
+          print(len(values),'valid Tucheng reports')
+          with open('parking.json','w') as out:
+              json.dump(dict(readAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),spaces=values),out)
+          PY
+      - name: Update isolated data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          api="repos/$GITHUB_REPOSITORY"
+          if ! gh api "$api/git/ref/heads/parking-data" --silent 2>/dev/null; then
+            gh api -X POST "$api/git/refs" -f ref=refs/heads/parking-data -f sha="$GITHUB_SHA" --silent
+          fi
+          sha=$(gh api "$api/contents/parking.json?ref=parking-data" --jq .sha 2>/dev/null || true)
+          args=()
+          if [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then args=(-f sha="$sha"); fi
+          gh api -X PUT "$api/contents/parking.json" -f branch=parking-data -f message="Refresh parking snapshot" -f content="$(base64 -w0 parking.json)" "${args[@]}" --silent
