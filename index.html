@@ -39,26 +39,46 @@ aside,footer{z-index:3}
 #locationInfo:empty{display:none}#list{max-height:17vh}
 #tip{pointer-events:none}aside{max-height:calc(100vh - 120px)}
 @media(max-width:600px){aside{max-height:46vh}}
+#parking[aria-pressed=true]{color:#bbe2ff;border-color:#529ee8}
+.layers button{padding:7px 3px;font-size:12px;white-space:nowrap}
+#names .lot{pointer-events:auto;cursor:pointer;background:#153b60;border-color:#8cc7ff;font-weight:600}
+#names .lot[data-state="open"]{background:#075244;border-color:#7ae4bc}
+#names .lot[data-state="full"]{background:#842e42;border-color:#ffa5a5}
+#lotPanel{border-block:1px solid #314761;margin-top:9px}
+#lotPanel summary{font-size:13px;color:#bddfff}
+#lotList{max-height:21vh;overflow:auto;margin:6px 0}
+#lotList button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;text-align:left}
+#lotList span{white-space:nowrap;color:#a9c1d6}
+#lotList [data-state=open] span{color:#7ef0c3}
+#lotList [data-state=full] span{color:#ff9aaa}
+#lotMeta{font-size:12px;line-height:1.65;color:#b0c4d7}
+#lotPanel label{font-size:12px}
+#locationInfo{max-height:23vh;overflow:auto}
+#tip{max-height:60vh;overflow:hidden}
 </style><div id="names"></div><div id="tip" hidden></div>
 <aside><small>NEW TAIPEI　/　MOBILITY</small><h1>土城・移動觀測</h1>
 <p id="source">載入圖資中，請確認網路與 WebGL</p>
 <button id="day">日景</button> <button id="reset">土城站</button> <button id="sea">海山站</button> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
-<div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button></div>
-<input id="lookup" placeholder="搜尋社區、建築或門牌" aria-label="搜尋社區、建築或門牌"><div id="matches"></div><p id="locationInfo"></p>
+<div class="layers"><button id="homes" aria-pressed="true">社區</button><button id="build" aria-pressed="true">建築</button><button id="cycle" aria-pressed="true">YouBike</button><button id="parking" aria-pressed="true">停車場</button></div>
+<input id="lookup" placeholder="搜尋社區、建築、停車場或門牌" aria-label="搜尋社區、建築、停車場或門牌"><div id="matches"></div><p id="locationInfo"></p>
+<details id="lotPanel"><summary id="lotSummary">停車場</summary>
+<input id="lotQuery" aria-label="搜尋停車場" placeholder="輸入停車場或路名">
+<p id="lotMeta"></p><label><input type="checkbox" style="width:auto" id="onlyFree"> 只看有汽車空位</label>
+<div id="lotList"></div></details>
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
 <p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
 <footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　道路寬度、窗戶、植栽、車流及樓高含推估<br>
 <a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
-<a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a></footer>
+<a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module">
 import * as T from 'three';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js';
 import {mergeGeometries} from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js';
 const $=id=>document.getElementById(id);
-if(innerWidth<600)document.querySelector('details').open=false;
+if(innerWidth<600)$('count').parentElement.open=false;
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(45,1,1,30000);
 const renderer=new T.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -305,7 +325,7 @@ $('near').onclick=()=>{
     focusAt(v.x,v.z,50);
   }
 };
-const enabled={homes:true,build:true,cycle:true};
+const enabled={homes:true,build:true,cycle:true,parking:true};
 let picked=null;
 function showItem(item){
   picked=item;
@@ -317,7 +337,7 @@ function showItem(item){
 function label(title,point,priority,info,kind='build'){
   const el=document.createElement('span');
   el.textContent=title;
-  el.className=priority===2?'metro':kind==='cycle'?'bike':kind==='homes'?'home':'place';
+  el.className=priority===2?'metro':kind==='parking'?'lot':kind==='cycle'?'bike':kind==='homes'?'home':'place';
   $('names').append(el);
   const item={title,point,priority,el,info,kind};
   labels.push(item);
@@ -643,4 +663,73 @@ async function update(){
 }
 renderStations();
 update();
+// NTPC off-street parking registry. Coordinates refer to sites, not necessarily entrances.
+const lots=[["130092","俥亭員林平面停車場","15","0","小型車計時30元;","0~24時","新北市土城區中央路2段99號旁",121.44224,24.977787],["130103","土城中央二平面停車場","274","0","小型車計時60元;小型車月租2000元;","0~24時","新北市土城區中央路1段302號對面空地",121.443462,24.982004],["130109","Times土城中央路二段第2停車場","13","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區中央路2段21巷128號旁",121.445774,24.979159],["130011","捷運海山站轉乘停車場","63","99","小型車計時40元;小型車計時20元;小型車月租3500元;機車計次20元;機車月租300元;","0~24時","新北市土城區海山路39號B1",121.449172,24.986984],["130112","Times土城慶樂街停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區慶樂街2-1號旁",121.439555,24.972663],["130115","上源停車場","11","0","小型車計時30元;小型車月租3500元;","0~24時","新北市土城區青和街333號旁",121.457571,24.979944],["130070","金城平面停車場","63","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段與明德路1段交叉口",121.452852,24.979976],["130017","新北市土城區公所行政大樓前廣場停車場","44","74","小型車計時30元;","週一~週五上午8時~下午6時止、國定例假日不開放","新北市土城區金城路1段101號",121.443121,24.972264],["130071","學成公園地下停車場","179","22","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租月租300元;","0~24時","新北市土城區學成路81號B1~B3",121.450967,24.988405],["130072","員和公園地下停車場","53","10","小型車計時20元;小型車月租3500元;身障車月租2000元;機車免費;","0~24時","新北市土城區中央路2段59號B1",121.442987,24.978805],["130081","Times土城興城路停車場","47","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區興城路112號旁",121.44057,24.97141],["130091","Times土城金城路商場停車場","51","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區金城路2段90號",121.453591,24.980626],["130126","晉呈資產管理有限公司明德停車場","50","0","小型車計時100元;小型車月租5000元;","0~24時","新北市土城區明德路2段101號旁空地",121.450934,24.981337],["130132","土城區忠義公園地下停車場","57","0","小型車計時20元;小型車月租2500元;身障車月租1250元;","0~24時","新北市土城區忠義路74號B1、B2",121.440056,24.965244],["130131","Times土城清水路停車場","8","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路82號對面",121.456963,24.98183],["130130","Times土城清水路第2停車場","6","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路99巷9號對面",121.456852,24.982163],["130014","土城區綜合體育場附設停車場","58","0","小型車月租2000元;","0~24時","新北市土城區裕民路193-1號",121.453888,24.987131],["130134","員和青年社會住宅地下停車場","248","0","小型車計時50元;小型車月租2800元;","0~24時","新北市土城區莊園街155號B1~B3",121.448309,24.982455],["130056","土城區莒光四村平面停車場","313","36","小型車計時30元;小型車月租3000元;身障車月租2000元;機車計次10元;機車月租200元;身障機車月租100元;","0~24時","新北市土城區中央路1段189巷口南側",121.446472,24.987083],["130003","土城區員林平面停車場","46","0","小型車計時30元;小型車月租3300元;身障車月租1600元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中正路67巷26號對面",121.444102,24.976513],["130136","土城板院段平面停車場","47","38","小型車計時30元;小型車月租4000元;身障車月租2000元;機車計次10元;機車月租300元;","0~24時","新北市土城區學府路1段23巷與99巷交叉口",121.457158,24.986563],["130137","新詠明德停車場","38","0","小型車計時30元;小型車月租3000元;","0~24時","新北市土城區金城路2段80號旁空地",121.453215,24.98039],["130010","捷運永寧站轉乘停車場","236","436","小型車計時20元;小型車計時10元;小型車月租2500元;身障車計時1250元;機車計次20元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區中央路3段105號",121.435901,24.966484],["130116","宏達經營管理顧問有限公司學士停車場","17","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學士路413號斜對面空地",121.446226,24.977081],["130099","萬應科技金城停車場","30","0","小型車計時30元;小型車月租2000元;","0~24時","新北市土城區金城路1段與學府路交叉口50公尺處",121.445915,24.97523],["130024","中央路加油站收費停車場","26","0","小型車月租5000元;","0~24時","新北市土城區中央路3段83號B1",121.438278,24.968053],["130141","Times土城福祥街停車場","74","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區福祥街39號對面",121.440689,24.979277],["130142","Times土城清水路第3停車場","9","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路50號旁",121.455594,24.981114],["130143","土城莊園停車場","220","141","小型車計時100元;小型車月租8000元;機車計時10元;機車月租500元;","0~24時","新北市土城區莊園街252號B1/1~141號機車位、B2/1~220號汽車位",121.447409,24.981216],["130114","城市車旅土城中華停車場","49","0","小型車計時80元;小型車月租5000元;","0~24時","新北市土城區中華路1段70巷15號旁空地",121.444168,24.988959],["130097","土城醫院停車場","801","540","小型車計時40元;小型車計時20元;機車計次30元;","0~24時","新北市土城區金城路2段6號B1~B3",121.448762,24.976393],["130004","土城區裕生立體停車場","177","0","小型車計時30元;小型車計時40元;小型車月租3500元;身障車月租1850元;","0~24時","新北市土城區裕生路106號",121.446578,24.984536],["130084","土城區中央公園地下停車場","318","459","小型車計時20元;小型車計時30元;小型車月租2700元;身障車月租1450元;機車計次20元;機車月租200元;身障機車月租100元;重型機車計時20元;重型機車計時30元;重型機車月租1500元;","0~24時","新北市土城區中央路1段325之1號B1~B4",121.44385,24.98297],["130146","和停有限公司忠義場停車場","34","0","小型車計時80元;小型車月租6000元;","0~24時","新北市土城區忠義路16號旁空地",121.439531,24.965264],["130113","俥萊土城中華場停車場","13","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區中華路1段221號旁空地",121.442002,24.983618],["130147","土城學士停車場","75","22","小型車計時120元;小型車月租1萬元;機車計時20元;機車月租1000元;","0~24時","新北市土城區學士路153號旁空地",121.45131,24.980471],["130148","Times土城清水路第4停車場","12","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區清水路54號旁",121.455597,24.981156],["130149","宸原實業有限公司學海場停車場","62","0","小型車計時60元;小型車月租6000元;","0~24時","新北市土城區學海街160號斜對面空地",121.447974,24.978943],["130055","土城國民運動中心停車場","50","60","小型車計時20元;小型車月租4000元;機車計次10元;","0~24時","新北市土城區金城路2段247-1號B1",121.455465,24.985286],["130095","土城青福街停車場","43","0","小型車計時80元;小型車月租8000元;","0~24時","新北市土城區青福街與青和街口東南側空地",121.457875,24.979166],["130138","土城RICH停車場","13","0","小型車月租5000元;","0~24時","新北市土城區金城路1段26號B1/12、16、17號及B2/1~7、9~11號車格位",121.441447,24.969447],["130121","新北高工地下停車場","217","733","小型車計時30元;小型車月租3700元;身障車月租1950元;機車計時10元;機車月租300元;身障機車月租150元;","0~24時","新北市土城區海山路99號B1~B3",121.448783,24.98404],["130150","聚源土城明德場停車場","31","0","小型車計時40元;小型車月租4000元;","0~24時","新北市土城區學海街168號斜對面",121.448571,24.979347],["130093","土城區綜合球場平面停車場","36","0","小型車計時20元;小型車月租3500元;身障車月租1500元;","0~24時","新北市土城區明德路1段與清水路交叉口停車場",121.453665,24.979221]].map(([id,name,car,motor,fee,hours,address,x,y])=>{
+  const item=label(name,project([x,y]).setY(27),1.85,'','parking');
+  return {id,name,car,motor,fee,hours,address,item};
+});
+labels.sort((a,b)=>b.priority-a.priority);
+function renderLots(){
+  const q=norm($('lotQuery').value);
+  const list=$('lotList');
+  list.replaceChildren();
+  const results=lots.filter(l=>(!$('onlyFree').checked||l.free>0)&&norm(l.name+l.address).includes(q));
+  results.sort((a,b)=>(b.free??-1)-(a.free??-1)||a.name.localeCompare(b.name,'zh-TW'));
+  for(const l of results){
+    const button=document.createElement('button'),badge=document.createElement('span');
+    button.append(l.name,badge);
+    badge.textContent=l.status;
+    button.dataset.state=l.item.el.dataset.state;
+    button.onclick=()=>{
+      showItem(l.item);
+      $('lotPanel').open=false;
+      $('locationInfo').scrollIntoView({block:'nearest'});
+    };
+    list.append(button);
+  }
+  if(!results.length)list.textContent='沒有符合條件的場站';
+}
+$('lotQuery').oninput=renderLots;
+$('onlyFree').onchange=renderLots;
+function parseFree(value){
+  const raw=String(value??'').trim();
+  return /^\d+$/.test(raw)?Number(raw):null;
+}
+function applyLots(values,note){
+  let open=0,full=0,total=0;
+  for(const l of lots){
+    const n=parseFree(values.get(l.id));
+    l.free=n;
+    if(n>0){open++;total+=n}else if(n===0)full++;
+    l.status=n===null?'無回報':n===0?'滿位':'剩 '+n+' 格';
+    l.item.el.dataset.state=n===null?'unknown':n===0?'full':'open';
+    l.item.el.textContent='P '+(n===null?'':n===0?'滿 · ':n+' · ')+l.name;
+    l.item.info=[l.name,l.address,'汽車空位 · '+l.status,
+      '登記車格 · 汽車 '+(l.car||'—')+' / 機車 '+(l.motor||'—'),
+      '開放時間 · '+(l.hours||'未提供'),'費率 · '+(l.fee||'未提供'),
+      '以現場公告為準 · 登記位置未必是入口',note].join('\n');
+    if(picked===l.item)$('locationInfo').textContent=l.item.info;
+  }
+  $('lotSummary').textContent='停車場 '+lots.length+' 場 · 汽車空位 '+(open+full?total:'—')+' 格';
+  $('lotMeta').textContent='有位 '+open+' 場 · 滿位 '+full+' 場 · 無回報 '+(lots.length-open-full)+' 場。僅加總有效回報。'+note;
+  renderLots();arrange();
+}
+const lotsURL='https://data.ntpc.gov.tw/api/datasets/e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?size=1000&page=';
+async function refreshLots(){
+  const values=new Map();
+  let failed=false;
+  for(let page=0;page<6;page++){
+    try{
+      const rows=await data(lotsURL+page);
+      if(!Array.isArray(rows))throw Error('Bad parking feed');
+      for(const row of rows)values.set(String(row.ID).padStart(6,'0'),row.AVAILABLECAR);
+      if(rows.length<1000)break;
+    }catch{failed=true;if(page>=1)break}
+  }
+  const stamp=new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+  applyLots(values,failed&&!values.size?'空位讀取失敗，稍後重試':(failed?'部分資料未取得 · ':'')+'讀取於 '+stamp+' · 每 3 分鐘更新');
+  setTimeout(refreshLots,180000);
+}
+applyLots(new Map(),'讀取車位中');
+refreshLots();
 </script></html>
