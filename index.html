@@ -726,6 +726,18 @@ async function refreshLots(){
       if(rows.length<1000)break;
     }catch{failed=true;if(page>=1)break}
   }
+  const clock=t=>new Date(t).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+  if(failed||!values.size){
+    try{
+      const snapshot=await data('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json?v='+Math.floor(Date.now()/180000));
+      const t=Date.parse(snapshot.readAt),age=Date.now()-t;
+      if(!Number.isFinite(age)||age>1800000||age< -120000)throw Error('expired');
+      for(const [id,n] of Object.entries(snapshot.spaces))if(!values.has(id))values.set(id,n);
+      applyLots(values,'備援擷取 '+clock(t)+' · 約 '+Math.max(0,Math.floor(age/60000))+' 分鐘前');
+      setTimeout(refreshLots,180000);
+      return;
+    }catch{}
+  }
   const stamp=new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
   applyLots(values,failed&&!values.size?'空位讀取失敗，稍後重試':(failed?'部分資料未取得 · ':'')+'讀取於 '+stamp+' · 每 3 分鐘更新');
   setTimeout(refreshLots,180000);
