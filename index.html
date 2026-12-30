@@ -119,9 +119,9 @@ body.below #signalMap,body.below #signalAlert{display:none}
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
 <section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
 <aside><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
-<div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="計數服務暫無回應" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
+<div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="全站 PV 計數" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
 <select id="lines" aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
-<p id="source">載入圖資中，請確認網路與 WebGL</p>
+<button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
@@ -223,6 +223,8 @@ try{renderer=new T.WebGLRenderer({antialias:true})}catch{
   flatOnly=true;renderer=canvasRenderer();
   for(const id of ['meters','above','below','traffic','near','shopView','shopToggle','footprints','day','greenbar'])$(id).hidden=true;
   $('shopCount').parentElement.hidden=true;
+  $('greenbar').style.display='none';
+  $('day').style.display='none';
   $('footprints').closest('div').hidden=true;
   document.querySelector('h1').textContent='雙北捷運生活圈 · 2D';
 }
@@ -629,6 +631,7 @@ $('near').onclick=()=>{
 const enabled={homes:true,build:true,cycle:true,parking:true};
 let picked=null;
 function showItem(item){
+  if(item.info===towerDescription){$('view101').click();return}
   if(item.priority!==2&&!item.below)setDepth(false);
   picked=item;
   $('locationInfo').textContent=item.info||item.title;
@@ -794,12 +797,13 @@ function inspect(e){
   clearInfo();
   if(underground||e.buttons||movement)return;
   ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
-  const hit=ray.intersectObjects(houses.filter(h=>h.geometry.boundingBox.distanceToPoint(controls.target)<camera.position.distanceTo(controls.target)*1.6),false)[0];
+  const hit=ray.intersectObjects((towerModel?[towerModel,...houses]:houses).filter(h=>h.geometry.boundingBox.distanceToPoint(controls.target)<camera.position.distanceTo(controls.target)*1.6),false)[0];
   if(!hit)return;
-  activeHouse=hit.object;
-  activeHouse.material=accent;scene.add(activeHouse);
+  if(hit.object!==towerModel){
+    activeHouse=hit.object;activeHouse.material=accent;scene.add(activeHouse);
+  }
   const tip=$('tip');
-  tip.textContent=activeHouse.userData.info;
+  tip.textContent=hit.object.userData.info;
   tip.hidden=false;
   tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,e.clientX+15))+'px';
   tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-8,e.clientY+16))+'px';
@@ -975,7 +979,81 @@ $('shopView').onclick=()=>{
   $('locationInfo').textContent=s.name+' · OpenStreetMap 店家，招牌為示意';
 };
 
-function draw(height,points,tags={},holes=[]){
+// The OSM polygon includes both the mall and tower. Only extrude it to podium level.
+// The architectural height is 508 m. Intermediate widths and heights are illustrative.
+const towerCenter=[121.56481,25.033665];
+const towerDescription='台北 101 · 信義路五段 7 號\n建築高度 508 公尺 · 地上 101 層 · 地下 5 層\n八段式塔身與裙樓為分層示意';
+let towerModel=null;
+function taipei101Row(tags,pts){
+  const p=pts[0];
+  return p&&Math.abs(p[0]-towerCenter[0])<.0015&&Math.abs(p[1]-towerCenter[1])<.0015&&
+    (+tags.height===508||+tags['building:levels']===101||/^(臺北|台北|taipei)\s*101$/i.test(tags['name:zh']||tags.name||''));
+}
+function towerPlan(){
+  const [x,y]=towerCenter;
+  return [[-31,-31],[31,-31],[31,31],[-31,31],[-31,-31]].map(([dx,dy])=>[x+dx/100950,y+dy/111200]);
+}
+function makeTower(){
+  if(towerModel)return;
+  const center=project(towerCenter).setY(0);
+  const pieces=[];
+  function panel(y0,y1,w0,w1,color){
+    const g=new T.CylinderGeometry(w1/Math.SQRT2,w0/Math.SQRT2,y1-y0,4,1,false,Math.PI/4);
+    g.translate(0,(y0+y1)*.5,0);
+    const pos=g.attributes.position,colors=[],c=new T.Color(color);
+    for(let i=0;i<pos.count;i++)colors.push(c.r,c.g,c.b);
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));pieces.push(g);
+  }
+  function glass(y,h,bottom,top,floors){
+    const width=t=>bottom+(top-bottom)*t;
+    panel(y,y+h,bottom,top,0x267b80);
+    for(let k=1;k<floors;k++){
+      const w=width(k/floors)+.28,level=y+k*h/floors;
+      panel(level-.27,level+.27,w,w,0x93bdb5);
+    }
+    for(const x of [-1,1])for(const z of [-1,1]){
+      const g=new T.BoxGeometry(1.8,h,1.8);
+      const p=g.attributes.position,colors=[],c=new T.Color(0x9fcfc2);
+      for(let i=0;i<p.count;i++){
+        const a=p.getY(i)>0?top:bottom;
+        p.setXYZ(i,p.getX(i)+x*(a/2-.52),p.getY(i)+y+h/2,p.getZ(i)+z*(a/2-.52));
+        colors.push(c.r,c.g,c.b);
+      }
+      g.computeVertexNormals();g.setAttribute('color',new T.Float32BufferAttribute(colors,3));pieces.push(g);
+    }
+  }
+  glass(0,119,65,48,27);
+  for(let j=0;j<8;j++){
+    const y=119+j*39;
+    glass(y,36,47,58,8);
+    panel(y+35.6,y+37,59,60,0xb2d7c9);
+    panel(y+37,y+39,57,46,0x104554);
+  }
+  glass(431,18,36,30,5);
+  panel(449,452,32,32,0xb5dcd0);
+  glass(452,10,22,17,3);
+  panel(462,474,12,9,0x3a8182);
+  panel(474,488,6,4,0xb9d9d1);
+  panel(488,508,2.5,.4,0xe0f1ec);
+  const geometry=mergeGeometries(pieces);
+  geometry.rotateY(.022);geometry.translate(center.x,0,center.z);geometry.computeBoundingBox();
+  towerModel=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,metalness:.22,roughness:.36,emissive:0x05262a}));
+  towerModel.userData.info=towerDescription;
+  scene.add(towerModel);
+  for(const g of pieces)g.dispose();
+}
+function landmarkView(){
+  if(flatOnly)return;
+  const target=project(towerCenter).setY(228);
+  const range=Math.max(735,300/camera.aspect);
+  const end=target.clone().add(new T.Vector3(.53,.32,.79).normalize().multiplyScalar(range));
+  if(reduceMotion.matches){
+    controls.target.copy(target);camera.position.copy(end);controls.update();return;
+  }
+  movement={from:camera.position.clone(),start:controls.target.clone(),target,end,t:performance.now(),duration:680};
+}
+
+function draw(height,points,tags={},holes=[],tower=false){
   if(!height){
     streetMesh(points,tags);
     if(['footway','cycleway','path','service'].includes(tags.highway))return;
@@ -1003,6 +1081,7 @@ function draw(height,points,tags={},holes=[]){
     flatMark(new T.ShapeGeometry(shape),0xc7a3ff,0,0,0,'build');
     if(buried)return;
   }
+  if(tower){makeTower();height=35}
   border(ring,height+.09,outlines);
   for(const h of shape.holes)border(h.getPoints(),height+.09,outlines);
   reserveBlock(ring);
@@ -1023,7 +1102,11 @@ function draw(height,points,tags={},holes=[]){
     '模型高度約 '+height+' m · 占地約 '+area+' m²',
     (24.9731-point.z/111200).toFixed(5)+'° N  '+(121.4443+point.x/100950).toFixed(5)+'° E',
     tags.building?'OpenStreetMap · 高度為估算':'示意建築'].filter(Boolean).join('\n');
-  if(name||address||type)label(title,point,name?1.6:0,mesh.userData.info);
+  if(tower){
+    mesh.userData.info=towerDescription;
+    const item=label('台北 101 · 508 m',project(towerCenter).setY(430),1.99,towerDescription);
+    item.el.onclick=()=>{$('locationInfo').textContent=towerDescription;landmarkView()};
+  }else if(name||address||type)label(title,point,name?1.6:0,mesh.userData.info);
 
 }
 async function data(url,timeout=16000){
@@ -1344,7 +1427,10 @@ async function travel(z,x,y,d){
   if(key!==journey)return;
   if(!loaded.has(z)){focusAt(x,y,d);return}
   retry=null;
-  fly(x,y,d);
+  if(stops[z][4]==='R03'&&d===405&&!flatOnly&&!underground){
+    if(controls.target.distanceTo(project(towerCenter))>1300){dissolve();focusAt(x,y,620)}
+    landmarkView();
+  }else if(stops[z][4]==='R03'&&d===405&&flatOnly){const c=project(towerCenter);fly(c.x,c.z,385)}else fly(x,y,d);
 }
 function visit(i){
   selectedStop=i;
@@ -1376,12 +1462,28 @@ async function loadZone(z){
     try{
       const began=performance.now();
       const {rows,areas,signals,cells,source}=await fetchMap(z);
+      const is101=stops[z][4]==='R03';
+      const found101=rows.filter(([h,p,t])=>h&&taipei101Row(t,p));
+      if(is101&&!found101.length){
+        const pts=[[121.5638833, 25.0345473], [121.5638708, 25.0340092], [121.563864, 25.0337137], [121.5638634, 25.0336843], [121.5638626, 25.0336503], [121.5638583, 25.0334672], [121.5639777, 25.0334649], [121.5639772, 25.0334429], [121.5639763, 25.0334021], [121.5640471, 25.0334008], [121.5641188, 25.0333994], [121.5641197, 25.0334403], [121.5641202, 25.0334622], [121.5642445, 25.0334599], [121.5642464, 25.0335443], [121.5644871, 25.0335397], [121.5644836, 25.0333845], [121.5647106, 25.0333802], [121.5647111, 25.0333992], [121.5647455, 25.0333986], [121.5647448, 25.033372], [121.5647445, 25.0333585], [121.5647428, 25.0332826], [121.5648023, 25.0332814], [121.5648611, 25.0332803], [121.5648629, 25.0333563], [121.5648632, 25.0333697], [121.5648638, 25.0333963], [121.5648975, 25.0333957], [121.5648971, 25.0333767], [121.5651216, 25.0333724], [121.565127, 25.0336073], [121.5651453, 25.033607], [121.565233, 25.0336053], [121.5652343, 25.0336604], [121.5652356, 25.0337159], [121.5651478, 25.0337176], [121.5651296, 25.0337179], [121.565135, 25.0339524], [121.5649646, 25.0339556], [121.5649697, 25.0341766], [121.565062, 25.0341748], [121.5650644, 25.0342826], [121.5650793, 25.0342823], [121.5651312, 25.0342813], [121.5651328, 25.0343512], [121.5651344, 25.0344193], [121.5650824, 25.0344203], [121.5650676, 25.0344206], [121.5650701, 25.0345247], [121.5648657, 25.0345286], [121.5648295, 25.0345293], [121.5647949, 25.03453], [121.5645936, 25.0345338], [121.5645919, 25.0345528], [121.5645903, 25.0345718], [121.5645891, 25.034586], [121.5645952, 25.0346057], [121.5645646, 25.0346063], [121.5644768, 25.0346079], [121.5643891, 25.0346096], [121.5643551, 25.0346102], [121.5643602, 25.0345903], [121.5643584, 25.0345762], [121.5643559, 25.0345574], [121.5643534, 25.0345384], [121.5641556, 25.0345421], [121.5641195, 25.0345428], [121.5640831, 25.0345435], [121.5638833, 25.0345473]];
+        rows.push([35,pts,{building:'yes',name:'台北101',height:'508','building:levels:underground':'5'},[],'landmark101']);
+      }
+      for(const r of rows)if(r[0]&&taipei101Row(r[2],r[1]))r[4]='landmark101';
       if(flatOnly){
         const points=pts=>pts.map(([x,y])=>[(x-121.4443)*100950,(24.9731-y)*111200]);
         const features=areas.map(a=>[points(a.points),'#276954',null,0]);
         for(const [h,pts,tags] of rows){
           if(h){
             if(tags.location==='underground')continue;
+            if(taipei101Row(tags,pts)){
+              features.push([points(pts),'#29686c','#b6e8dc',1.6],[points(towerPlan()),'#158d89','#e2fff9',2]);
+              if(!drawn.has('label101')){
+                label('台北 101 · 508 m',project(towerCenter),1.99,towerDescription);
+                label('101 購物中心',project([121.56421,25.03424]),1.89,'台北 101 購物中心 · 裙樓示意');
+                drawn.add('label101');
+              }
+              continue;
+            }
             features.push([points(pts),'#47637d','#63839e',.65]);
             const name=tags['name:zh']||tags.name;
             if(name)label(name,project(pts[0]),1.5,name+' · OpenStreetMap');
@@ -1400,7 +1502,7 @@ async function loadZone(z){
         if(drawn.has(key))continue;
         processed++;
         const prev=houses.length;
-        draw(h,pts.map(project),tags,holes);
+        draw(h,pts.map(project),tags,holes,key==='landmark101');
         if(houses.length>prev){
           const geo=houses.at(-1).geometry;
           const tileId=Math.floor(geo.boundingBox.min.x/220)+','+Math.floor(geo.boundingBox.min.z/220);
@@ -1761,6 +1863,7 @@ function cachedFeed(url,ttl=60000){
   const prev=feeds.get(url);
   if(prev&&Date.now()<prev.until)return prev.task;
   const entry={until:Date.now()+ttl,task:data(url,14000)};
+  entry.task.then(()=>{entry.received=Date.now()},()=>{});
   feeds.set(url,entry);
   entry.task.catch(()=>{entry.until=Date.now()+30000});
   return entry.task;
@@ -1838,38 +1941,58 @@ async function paged(id,ttl){
   return out;
 }
 const vacancy=new Map();
+const parkingNotes=['新北讀取中','台北讀取中'];
+function saveSpace(id,n,time){
+  if(!Number.isFinite(time)||time>Date.now()+120000||time<Date.now()-600000)return;
+  if((vacancy.get(id)?.time||0)<=time)vacancy.set(id,{n,time});
+}
+async function useBackup(version){
+  try{
+    const b=await cachedFeed('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json?v='+Math.floor(Date.now()/180000),180000);
+    if(version!==serviceVersion)return;
+    for(const [id,n] of Object.entries(b.spaces)){
+      const time=Date.parse(b.times?.[id.startsWith('T')?'tp':'nt']||b.readAt);
+      saveSpace(id,parseFree(n),time);
+    }
+    reportLots();
+  }catch{}
+}
 function reportLots(){
   const now=Date.now(),values=new Map();
   for(const [key,r] of vacancy)if(now-r.time<600000)values.set(key,r.n);
-  applyLots(values,'雙北開放資料 · 逾 10 分鐘不列入統計');
+  applyLots(values,'逾 10 分鐘不計 · '+parkingNotes.join(' ／ '));
 }
 async function loadParking(z,version){
+  useBackup(version);
   const jobs=[
     paged('b1464ef0-9c7c-4a6f-abf7-6bdf32847e68',86400000),
     cachedFeed(tpBase+'alldesc.json',86400000),
     paged('e09b35a5-a738-48cc-b0f5-570b67ad9c78',180000),
-    cachedFeed(tpBase+'allavailable.json',180000)
+    cachedFeed(tpBase+'allavailable.json?v='+Math.floor(Date.now()/180000),180000)
   ];
   await Promise.allSettled(jobs.map(async(job,i)=>{
     let raw,stamp=Date.now();
+    const tp=i%2===1,city=tp?'台北':'新北';
     try{raw=await job}catch{
-      if(i!==2)return;
-      const backup=await cachedFeed('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json',180000);
-      raw=Object.entries(backup.spaces).map(([ID,AVAILABLECAR])=>({ID,AVAILABLECAR}));
-      stamp=Date.parse(backup.readAt);
+      if(version===serviceVersion&&i>1){parkingNotes[i-2]=city+'直連失敗，查備援';reportLots()}
+      return;
     }
     if(version!==serviceVersion)return;
-    const tp=i%2===1;
     if(tp&&raw.data?.UPDATETIME){
-      const date=raw.data.UPDATETIME.replaceAll('/','-').replace(' ','T');
-      stamp=Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(date)?date:date+'+08:00');
+      const date=String(raw.data.UPDATETIME).trim();
+      if(date.includes(' CST '))stamp=Date.parse(date.replace(' CST ',' GMT+0800 '));
+      else{
+      const value=date.replaceAll('/','-').replace(' ','T');
+      stamp=Date.parse(/Z$|[+-]\d\d:?\d\d$/.test(value)?value:value+'+08:00');
+      }
     }
+    if(i===2)stamp=feeds.get(ntBase+'e09b35a5-a738-48cc-b0f5-570b67ad9c78/json?size=1000&page=0')?.received||stamp;
+    if(i>1)parkingNotes[i-2]=city+(Number.isFinite(stamp)&&Math.abs(Date.now()-stamp)<600000?' '+new Date(stamp).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei'}):'回報過期');
     for(const r of tp?raw.data.park:raw){
-      const id=tp?'T'+r.id:String(r.ID).padStart(6,'0');
+      const id=tp?'T'+String(r.id).trim():String(r.ID).trim().padStart(6,'0');
       if(i>1){
         const n=parseFree(tp?r.availablecar:r.AVAILABLECAR);
-        if(n!==null&&Math.abs(Date.now()-stamp)<600000)vacancy.set(id,{time:stamp,n});
-        else vacancy.delete(id);
+        saveSpace(id,n,stamp);
         continue;
       }
       if(parkingIDs.has(id))continue;
@@ -1916,5 +2039,12 @@ function navigate(scale,x=0,y=0){
 $('plus').onclick=()=>navigate(.75);
 $('minus').onclick=()=>navigate(4/3);
 for(const button of document.querySelectorAll('[data-pan]'))button.onclick=()=>navigate(1,...button.dataset.pan.split(',').map(Number));
+$('view101').onclick=()=>{
+  setDepth(false);
+  $('lines').value='R';$('lines').onchange();
+  const i=stops.findIndex(s=>s[4]==='R03');
+  visit(i);
+  $('locationInfo').textContent=towerDescription;
+};
 visit(2);
 </script></html>
