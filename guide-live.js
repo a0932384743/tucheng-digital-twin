@@ -30,7 +30,7 @@ const ntBase='https://data.ntpc.gov.tw/api/datasets/',tpBase='https://tcgbusfs.b
 async function paged(id,ttl){
   const out=[];
   for(let page=0;page<10;page++){
-    const rows=await read(ntBase+id+'/json?size=1000&page='+page,ttl);
+    const rows=await read(ntBase+id+'/json?size=1000&page='+page).catch(()=>read(ntBase+id+'/json?page='+page+'&size=1000'));
     if(!Array.isArray(rows))throw Error('Invalid inventory');
     out.push(...rows);
     if(rows.length<1000)break;
@@ -64,7 +64,12 @@ async function parking(tp,backup){
  const places=inventory.get(tp),out=new Map();
  if(!places.size)return [];
  try{
-  const raw=tp?(await read(tpBase+'allavailable.json?v='+Math.floor(Date.now()/180000))).data:await paged('e09b35a5-a738-48cc-b0f5-570b67ad9c78');
+  let raw;
+  if(tp){
+   const url=tpBase+'allavailable.json';
+   const latest=await read(url+'?v='+Math.floor(Date.now()/180000)).catch(()=>null);
+   raw=fresh(timestamp(latest?.data?.UPDATETIME))?latest.data:(await read(url)).data;
+  }else raw=await paged('e09b35a5-a738-48cc-b0f5-570b67ad9c78');
   const time=tp?timestamp(raw.UPDATETIME):Date.now();
   for(const r of tp?raw.park:raw){
    const key=id(r),n=num(tp?r.availablecar:r.AVAILABLECAR);
@@ -102,7 +107,9 @@ async function refresh(){
  const button=document.getElementById('refresh');
  button.disabled=true;button.textContent='更新中…';
  render('bike',[]);render('car',[]);
- const backup=read('https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json?v='+Math.floor(Date.now()/180000)).catch(()=>null);
+ const url='https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json';
+ const backup=read(url+'?v='+Math.floor(Date.now()/180000)).catch(()=>null)
+  .then(b=>fresh(timestamp(b?.readAt))?b:read(url)).catch(()=>null);
  const car=[],bike=[];
  const jobs=[false,true].map(tp=>parking(tp,backup).then(rows=>{car.push(...rows);render('car',car)}));
  jobs.push(bikes(false).catch(()=>bikes(true)).then(async rows=>{
