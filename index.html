@@ -92,7 +92,7 @@ aside{z-index:4}
 #meters{font-size:12px;color:#98dbf7}
 #meters summary{margin:6px 0}#metrics{white-space:pre-line;line-height:1.6;font-variant-numeric:tabular-nums}
 #route button{font-size:12px;padding:5px 0}
-#route{grid-template-columns:repeat(4,minmax(0,1fr));max-height:clamp(135px,28vh,293px);overflow:auto;scrollbar-width:thin}
+#route{grid-template-columns:repeat(4,minmax(0,1fr));max-height:clamp(135px,28vh,293px);overflow:auto}
 #route button{white-space:normal;line-height:1.2;min-height:43px}
 #route button:last-child,#route button:nth-child(17){font-size:11px}
 #splash{position:fixed;inset:0;pointer-events:none;display:grid;place-content:center;background:radial-gradient(circle,#244557,#081526);transition:opacity .38s;z-index:2}
@@ -125,6 +125,30 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 #camMedia>*{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:black;margin:8px 0}
 #camBox a,#camBox small{font-size:12px}
 #camBox button{flex:none;padding:7px 10px}
+/* Keep native keyboard and touch scrolling across the map panels. */
+:is(#filters,#route,#list,#matches,#lotList,#locationInfo,#camBox,footer){
+  --thumb:#50778b;
+  color-scheme:dark;
+  scrollbar-width:thin;
+  scrollbar-color:var(--thumb) transparent;
+  overflow-wrap:anywhere;
+}
+#filters,#camBox,footer{overscroll-behavior:contain}
+#filters{scrollbar-gutter:stable;padding-right:13px;scroll-padding-block:48px 14px}
+#route,#list,#matches,#lotList,#locationInfo{padding-right:4px;scroll-padding-block:5px}
+:is(#filters,#route,#list,#matches,#lotList,#locationInfo,#camBox,footer):is(:hover,:focus-within){--thumb:#72c7c5}
+@supports selector(::-webkit-scrollbar){
+  :is(#filters,#route,#list,#matches,#lotList,#locationInfo,#camBox,footer){scrollbar-width:auto;scrollbar-color:auto}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-thumb{min-height:36px;border:2px solid transparent;border-radius:10px;background:var(--thumb,#50778b) padding-box}
+  ::-webkit-scrollbar-thumb:hover{background-color:#87eadb}
+  ::-webkit-scrollbar-thumb:active{background-color:#a0fff0}
+}
+@media(pointer:coarse){::-webkit-scrollbar{width:7px;height:7px}}
+@media(forced-colors:active){::-webkit-scrollbar-thumb{background:ButtonText}}
+#viewCount{display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0;flex-wrap:wrap}
+#viewCount small{font-size:11px;color:#b4cad7}
 </style>
 <nav id="pad" aria-label="地圖操作">
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
@@ -139,7 +163,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <header><b id="camTitle"></b><button id="camClose" aria-label="關閉路況影像">✕</button></header>
 <div id="camMedia"></div><div><small id="camStatus" role="status"></small><button id="camRetry">重試</button><a id="camSource" target="_blank" rel="noopener noreferrer">原始影像 ↗</a></div></section>
 <aside id="filters"><small>TAIPEI  /  NEW TAIPEI　/　MOBILITY</small><h1>雙北捷運生活圈</h1>
-<div style="display:flex;align-items:center;gap:9px;font-size:12px;margin:6px 0">全站瀏覽次數 <img referrerpolicy="no-referrer" alt="全站 PV 計數" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"></div>
+<div id="viewCount">累計瀏覽次數 <img referrerpolicy="no-referrer" alt="全站 PV 計數" height="20" src="https://hits.sh/a0932384743.github.io/tucheng-digital-twin.svg?label=PV&amp;color=14605e" title="Hits.sh 累計請求次數，含重整，非不重複訪客"><small>含重整</small></div>
 <div style="margin:10px 0;font-size:13px"><label><input type="checkbox" id="camToggle" style="width:auto" checked> 路口攝影機</label> <small id="camCount"></small><br><label><input type="checkbox" id="roadFlow" style="width:auto" checked> 模擬路況</label>　<span style="color:#ffab36">━ 緩慢</span>　<span style="color:#ff5962">━ 壅塞</span><br><small>順暢路段維持原色 · 非即時交通資訊</small></div>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
 <select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
