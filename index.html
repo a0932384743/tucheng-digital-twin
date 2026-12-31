@@ -2,6 +2,33 @@
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>雙北捷運站區 • 移動觀測</title>
+<script type="text/javascript">
+window.dataLayer=window.dataLayer||[];
+function gtag(){window.dataLayer.push(arguments)}
+const gaId='G-4W2CNY96WW';
+function trackMap(event,params={}){
+  if(!window['ga-disable-'+gaId])gtag('event',event,params);
+}
+try{window['ga-disable-'+gaId]=localStorage.getItem('mapAnalytics')==='off'}catch{}
+if(!window['ga-disable-'+gaId]){
+  gtag('js',new Date());
+  gtag('config',gaId,{allow_google_signals:false,allow_ad_personalization_signals:false,
+    page_location:location.origin+location.pathname});
+  const tag=document.createElement('script');
+  tag.async=true;
+  tag.src='https://www.googletagmanager.com/gtag/js?id='+gaId;
+  document.head.append(tag);
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const box=document.getElementById('analyticsAllowed');
+  box.checked=!window['ga-disable-'+gaId];
+  box.onchange=()=>{
+    window['ga-disable-'+gaId]=!box.checked;
+    try{localStorage.setItem('mapAnalytics',box.checked?'on':'off')}catch{return}
+    if(box.checked)location.reload();
+  };
+});
+</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081526;color:#e3f5ff;font:14px system-ui}
 canvas{display:block}aside,footer{position:fixed;left:20px;padding:18px;background:#09182af2;border:1px solid #304963;border-radius:16px;max-width:calc(100% - 40px)}
@@ -169,6 +196,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
 <button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
+<label style="font-size:12px"><input type="checkbox" id="analyticsAllowed" style="width:auto"> 允許 GA4 統計瀏覽與地圖操作</label>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
 <div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="捷運站快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
@@ -650,7 +678,7 @@ function syncLight(){
   (daytime?[0x94ce76,0xb6d587,0x508d60]:[0x418b68,0x729a63,0x215f52]).forEach((c,i)=>greenMats[i].color.set(c));
   sun.intensity=daytime?3:2;
  }
-$('day').onchange=syncLight;
+$('day').onchange=e=>{trackMap('theme_change',{theme:e.target.value});syncLight()};
 syncLight();
 setInterval(syncLight,15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncLight()});
@@ -705,11 +733,14 @@ $('near').onclick=()=>{
 const enabled={homes:true,build:true,cycle:true,parking:true};
 let picked=null;
 function showItem(item){
+  if(item.kind==='parking')trackMap('parking_view');
+  else if(item.kind==='cycle')trackMap('youbike_view');
+  else if(item.priority!==2&&['homes','build'].includes(item.kind))trackMap('building_click');
   if(item.info===towerDescription){$('view101').click();return}
   if(item.priority!==2&&!item.below)setDepth(false);
   picked=item;
   $('locationInfo').textContent=item.info||item.title;
-  if(item.priority===2){visit(item.stopIndex);return}
+  if(item.priority===2){selectStation(item.stopIndex);return}
   if(!enabled[item.kind])$(item.kind).click();
   travel(zoneAt(24.9731-item.point.z/111200,121.4443+item.point.x/100950),item.point.x,item.point.z,180);
   arrange();
@@ -997,7 +1028,7 @@ function placeCams(occupied,panel){
       const el=pin.el=document.createElement('button');
       el.className='camPin';el.title='查看路況影像 · '+pin.site[2];el.setAttribute('aria-label',el.title);
       el.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="1" y="5" width="14" height="14" rx="3"/><path d="M17 10 23 6v12l-6-4Z"/></svg>';
-      el.onclick=()=>viewCam(pin.site);document.body.append(el);
+      el.onclick=()=>{trackMap('camera_open');viewCam(pin.site)};document.body.append(el);
     }
   }
   if(underground&&!$('camBox').hidden)closeCam();
@@ -1060,6 +1091,7 @@ function inspect(e){
   ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
   const hit=ray.intersectObjects((towerModel?[towerModel,...houses]:houses).filter(h=>h.geometry.boundingBox.distanceToPoint(controls.target)<camera.position.distanceTo(controls.target)*1.6),false)[0];
   if(!hit)return;
+  if(e.type==='click')trackMap('building_click');
   if(hit.object!==towerModel){
     activeHouse=hit.object;activeHouse.material=accent;scene.add(activeHouse);
   }
@@ -1615,7 +1647,7 @@ function stationFilter(){
    b.style.order=parseInt((code||'0').replace(/^\D+/,''))*2+Number(/A$/.test(code||''));
  }
 }
-$('lines').onchange=()=>{$('findStation').value='';stationFilter();$('route').scrollTop=0};
+$('lines').onchange=e=>{if(e)trackMap('line_select',{line_name:routes[e.target.value]||'全線'});$('findStation').value='';stationFilter();$('route').scrollTop=0};
 $('findStation').oninput=stationFilter;
 
 const markers=[];
@@ -1639,7 +1671,7 @@ for(const [i,[name,lon,lat]] of stops.entries()){
   const button=document.createElement('button');
   button.innerHTML='<small>'+code+'</small>'+name;
   button.title='前往'+display;
-  button.onclick=()=>visit(i);
+  button.onclick=()=>selectStation(i);
   $('route').append(button);
 }
 stationFilter();
@@ -1840,6 +1872,10 @@ async function travel(z,x,y,d){
     if(controls.target.distanceTo(project(towerCenter))>1300){dissolve();focusAt(x,y,620)}
     landmarkView();
   }else if(stops[z][4]==='R03'&&d===405&&flatOnly){const c=project(towerCenter);fly(c.x,c.z,385)}else fly(x,y,d);
+}
+function selectStation(i){
+  trackMap('station_select',{station_name:stops[i][0],station_code:stops[i][4]});
+  visit(i);
 }
 function visit(i){
   selectedStop=i;
@@ -2063,7 +2099,7 @@ function requestFix(){
   try{navigator.geolocation.getCurrentPosition(success,fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
   catch(e){fail(e)}
 }
-$('locate').onclick=requestFix;
+$('locate').onclick=()=>{trackMap('location_click');requestFix()};
 $('geoClear').onclick=clearFix;
 $('geoHome').onclick=centerFix;
 controls.addEventListener('change',locateOverlay);
