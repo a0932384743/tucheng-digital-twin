@@ -37,6 +37,7 @@ async function paged(id,ttl){
   }
   return out;
 }
+const localSites=[["130092","俥亭員林平面停車場",121.44224,24.977787],["130103","土城中央二平面停車場",121.443462,24.982004],["130109","Times土城中央路二段第2停車場",121.445774,24.979159],["130011","捷運海山站轉乘停車場",121.449172,24.986984],["130112","Times土城慶樂街停車場",121.439555,24.972663],["130115","上源停車場",121.457571,24.979944],["130070","金城平面停車場",121.452852,24.979976],["130017","新北市土城區公所行政大樓前廣場停車場",121.443121,24.972264],["130071","學成公園地下停車場",121.450967,24.988405],["130072","員和公園地下停車場",121.442987,24.978805],["130081","Times土城興城路停車場",121.44057,24.97141],["130091","Times土城金城路商場停車場",121.453591,24.980626],["130126","晉呈資產管理有限公司明德停車場",121.450934,24.981337],["130132","土城區忠義公園地下停車場",121.440056,24.965244],["130131","Times土城清水路停車場",121.456963,24.98183],["130130","Times土城清水路第2停車場",121.456852,24.982163],["130014","土城區綜合體育場附設停車場",121.453888,24.987131],["130134","員和青年社會住宅地下停車場",121.448309,24.982455],["130056","土城區莒光四村平面停車場",121.446472,24.987083],["130003","土城區員林平面停車場",121.444102,24.976513],["130136","土城板院段平面停車場",121.457158,24.986563],["130137","新詠明德停車場",121.453215,24.98039],["130010","捷運永寧站轉乘停車場",121.435901,24.966484],["130116","宏達經營管理顧問有限公司學士停車場",121.446226,24.977081],["130099","萬應科技金城停車場",121.445915,24.97523],["130024","中央路加油站收費停車場",121.438278,24.968053],["130141","Times土城福祥街停車場",121.440689,24.979277],["130142","Times土城清水路第3停車場",121.455594,24.981114],["130143","土城莊園停車場",121.447409,24.981216],["130114","城市車旅土城中華停車場",121.444168,24.988959],["130097","土城醫院停車場",121.448762,24.976393],["130004","土城區裕生立體停車場",121.446578,24.984536],["130084","土城區中央公園地下停車場",121.44385,24.98297],["130146","和停有限公司忠義場停車場",121.439531,24.965264],["130113","俥萊土城中華場停車場",121.442002,24.983618],["130147","土城學士停車場",121.45131,24.980471],["130148","Times土城清水路第4停車場",121.455597,24.981156],["130149","宸原實業有限公司學海場停車場",121.447974,24.978943],["130055","土城國民運動中心停車場",121.455465,24.985286],["130095","土城青福街停車場",121.457875,24.979166],["130138","土城RICH停車場",121.441447,24.969447],["130121","新北高工地下停車場",121.448783,24.98404],["130150","聚源土城明德場停車場",121.448571,24.979347],["130093","土城區綜合球場平面停車場",121.453665,24.979221]];
 const inventory=new Map();
 const bikeURL='https://apis.youbike.com.tw/json/station-yb2.json';
 async function bikes(nt){
@@ -53,8 +54,12 @@ async function bikes(nt){
 async function parking(tp,backup){
  const id=r=>tp?'T'+String(r.id).trim():String(r.ID).trim().padStart(6,'0');
  if(!inventory.has(tp)){
-   const rows=tp?(await read(tpBase+'alldesc.json')).data.park:await paged('b1464ef0-9c7c-4a6f-abf7-6bdf32847e68');
+   const rows=tp?(await read(tpBase+'alldesc.json')).data.park:await paged('b1464ef0-9c7c-4a6f-abf7-6bdf32847e68').catch(()=>[]);
    const places=new Map();
+   if(!tp)for(const [key,name,x,y] of localSites){
+     const d=distance(x,y);
+     if(d<=800)places.set(String(key).padStart(6,'0'),{name,d});
+   }
    for(const r of rows){
      const d=distance(...lonlat(+(r.tw97x??r.TW97X),+(r.tw97y??r.TW97Y)));
      if(d<=800)places.set(id(r),{d,name:r.name||r.NAME});
@@ -109,7 +114,12 @@ async function refresh(){
  render('bike',[]);render('car',[]);
  const url='https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json';
  const backup=read(url+'?v='+Math.floor(Date.now()/180000)).catch(()=>null)
-  .then(b=>fresh(timestamp(b?.readAt))?b:read(url)).catch(()=>null);
+  .then(b=>fresh(timestamp(b?.readAt))?b:read(url)).catch(()=>null)
+  .then(async b=>{
+    if(fresh(timestamp(b?.readAt)))return b;
+    const f=await read('https://api.github.com/repos/a0932384743/tucheng-digital-twin/contents/parking.json?ref=parking-data');
+    return JSON.parse(atob(f.content));
+  }).catch(()=>null);
  const car=[],bike=[];
  const jobs=[false,true].map(tp=>parking(tp,backup).then(rows=>{car.push(...rows);render('car',car)}));
  jobs.push(bikes(false).catch(()=>bikes(true)).then(async rows=>{
