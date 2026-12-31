@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><meta charset="utf-8">
+<html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="metro.webmanifest"><meta name="theme-color" content="#0b253e">
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
@@ -218,7 +218,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 #gpsState{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));z-index:11;min-height:44px;max-width:calc(100vw - 130px);color:#b9ffef;border-radius:24px;background:#0b3743;border-color:#51cdb7;box-shadow:0 4px 15px #05182350}
 @media(max-width:700px){#gpsState{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));right:135px;font-size:12px;max-width:calc(100vw - 145px)}}
 .siteLinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-top:1px solid #31475b;margin-top:14px;font-size:13px}.siteLinks a{padding:12px 0}
-</style>
+</style></head><body>
 <button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
 <div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
 <nav id="pad" aria-label="地圖操作">
@@ -2669,4 +2669,4 @@ toggleFilters(startClosed);
 const initialStation=stationIndex((new URLSearchParams(location.search).get('station')||'').toUpperCase());
 if(initialStation>=0)setStationLine(initialStation);
 visit(initialStation>=0?initialStation:2);
-</script></html>
+</script></body></html>

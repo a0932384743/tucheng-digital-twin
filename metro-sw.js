@@ -14,7 +14,7 @@ self.addEventListener('fetch',e=>{
  e.respondWith((async()=>{
    const c=await caches.open(cacheName);
    try{
-     const res=await fetch(r);
+     const res=await fetch(r,{cache:'no-cache'});
      if(res.ok)await c.put(local(file),res.clone()).catch(()=>{});
      return res;
    }catch{return await c.match(local(file))||(guide?await c.match(local('stations.html')):Response.error())}
