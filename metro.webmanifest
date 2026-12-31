@@ -1,1 +1,36 @@
-{"name":"雙北捷運生活圈","short_name":"捷運生活圈","lang":"zh-Hant","start_url":"./","scope":"./","display":"standalone","theme_color":"#0b253e","background_color":"#091b2c","icons":[{"src":"metro192.png","type":"image/png","sizes":"192x192"},{"src":"metro512.png","type":"image/png","sizes":"512x512"}]}
+{
+  "name": "城跡｜雙北捷運生活圈",
+  "short_name": "城跡",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0b253e",
+  "background_color": "#091b2c",
+  "icons": [
+    {
+      "src": "metro192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "metro512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "maskable.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "id": "./",
+  "description": "雙北捷運周邊停車、YouBike 與即時影像",
+  "shortcuts": [
+    {
+      "name": "車站指南",
+      "url": "./stations.html"
+    }
+  ]
+}

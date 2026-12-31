@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="metro.webmanifest"><meta name="theme-color" content="#0b253e">
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
 <meta property="og:image" content="https://a0932384743.github.io/tucheng-digital-twin/metro-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><script defer src="metro-ui.js"></script>
-<meta property="og:title" content="雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><meta name="google-site-verification" content="MsA72kn8uuumIPNmo5w0SQREF6_VJtkVeEAJtpkdsqs">
-<title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
+<meta property="og:title" content="城跡｜雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><meta name="google-site-verification" content="MsA72kn8uuumIPNmo5w0SQREF6_VJtkVeEAJtpkdsqs">
+<link rel="icon" href="metro192.png"><meta name="apple-mobile-web-app-title" content="城跡"><title>城跡｜雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
 <meta name="description" content="選擇雙北捷運站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
 <link rel="canonical" href="https://a0932384743.github.io/tucheng-digital-twin/">
 <script type="text/javascript">
@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 </script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#081526;color:#e3f5ff;font:14px system-ui}
-canvas{display:block}aside,footer{position:fixed;left:20px;padding:18px;background:#09182af2;border:1px solid #304963;border-radius:16px;max-width:calc(100% - 40px)}
+html,body{width:100%;height:100%;overflow:hidden}body>canvas{position:fixed;inset:0;max-width:100vw;max-height:100dvh}canvas{display:block}aside,footer{position:fixed;left:20px;padding:18px;background:#09182af2;border:1px solid #304963;border-radius:16px;max-width:calc(100% - 40px)}
 aside{top:20px;width:310px}footer{bottom:18px;font-size:12px}
 small,a,#source{color:#70f0cf}h1{font-size:24px;margin:6px 0 14px}
 button,input{border:1px solid #365474;border-radius:8px;background:#132b44;color:inherit;padding:9px;cursor:pointer}
@@ -225,6 +225,30 @@ button.camPin.official:hover{background:#ce650e;outline-color:#ffce94}
 #camList button.official{color:#ffcc89}
 #camSource{flex:none;padding:8px 2px}
 #camStatus{line-height:1.65;white-space:pre-line}
+#filterHead{gap:10px}#filterHead>div{flex:1;min-width:0}
+#filterHead h1{font-size:18px}#filterHead small{font-size:11px;color:#82efda}
+#filterHead img{border-radius:12px;box-shadow:0 0 0 1px #ffffff21}
+#geoBar{flex-wrap:wrap}
+#installMetro{color:#98f4dc;border-color:#408678}
+@media(max-width:700px){
+ #filters{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:min(380px,calc(100vw - 16px));max-height:51dvh;border-radius:19px;padding-inline:13px;scrollbar-gutter:auto}
+ #filters #route{grid-template-columns:repeat(3,minmax(0,1fr));max-height:28dvh}
+ #route button{font-size:13px;min-height:50px}
+ #stationTools{display:grid;grid-template-columns:repeat(3,1fr)}
+ #stationTools a,#stationTools button{display:grid;place-items:center;text-align:center;background:#122e44;border-radius:10px;padding:5px}
+ #stationTools #guide{grid-column:span 2}
+ #stationTools a{ text-decoration:none}
+ #filters summary,#filters select,#filters input:not([type=checkbox]){min-height:44px}
+ #filters summary{line-height:44px;margin:0}
+ #filters input[type=checkbox]{width:18px!important;height:18px;vertical-align:middle;accent-color:#72e1ce}
+ #filters label{line-height:2}
+ footer{max-height:12dvh;bottom:calc(10px + env(safe-area-inset-bottom));font-size:11px}
+ #padToggle[aria-expanded=true]~#pad{box-shadow:0 8px 22px #0016}
+ #camBox{top:max(12px,env(safe-area-inset-top));max-height:90dvh}
+ #camClose{min-width:44px;height:44px}
+}
+@media(max-height:530px){#filters{max-height:calc(100dvh - 32px);width:min(345px,calc(100vw - 180px))}footer{display:none}}
+@media(max-width:350px){#filterHead h1{font-size:16px}}
 </style></head><body>
 <button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
 <div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
@@ -235,14 +259,14 @@ button.camPin.official:hover{background:#ce650e;outline-color:#ffce94}
 <button id="gps">◎ 定位</button><button id="followGps" aria-pressed="false">跟隨 GPS</button></nav>
 <button id="gpsState" hidden aria-live="polite"></button>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
-<section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
+<section id="splash"><div>城跡 · 雙北捷運生活圈<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
 <button id="previewNote" hidden style="position:fixed;top:12px;right:14px;z-index:3;font-size:12px;color:#bde9f5;background:#0a2035ea;border-radius:18px"></button>
 
 <section id="camBox" role="dialog" aria-labelledby="camTitle" hidden>
 <header><b id="camTitle"></b><button id="camClose" aria-label="關閉路況影像">✕</button></header>
 <div id="camMedia"></div><div><small id="camStatus" role="status"></small><button id="camRetry">重試</button><a id="camSource" target="_blank" rel="noopener noreferrer">原始影像 ↗</a></div></section>
 <aside id="filters"><header id="filterHead">
-<div><small>TAIPEI　/　NEW TAIPEI</small><h1>雙北捷運生活圈</h1></div>
+<img width="38" height="38" alt="" src="metro192.png"><div><small>城跡　 CITYTRACE</small><h1>雙北捷運生活圈</h1></div>
 <button id="fold" aria-expanded="true" aria-controls="filters" title="收合篩選" aria-label="收合篩選">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <g class="collapseIcon"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></g>
@@ -2064,6 +2088,10 @@ function visit(i){
   $('unpin').click();
   selectedStop=i;
   stationTools(i);
+  if(matchMedia('(max-width:700px)').matches&&document.activeElement?.closest('#route,#savedStops')){
+    toggleFilters(true);
+    $('fold').focus({preventScroll:true});
+  }
   picked=null;
   $('locationInfo').textContent='';
   for(const [j,b] of Array.from($('route').children).entries())b.setAttribute('aria-pressed',String(i===j));
@@ -2734,8 +2762,8 @@ function toggleFilters(folded){
 }
 $('fold').onclick=()=>toggleFilters(!$('filters').hidden);
 $('streetNames').onchange=arrange;
-let startClosed=false;
-try{startClosed=localStorage.getItem('mobility.filters')==='closed'}catch{}
+let startClosed=matchMedia('(max-width:700px)').matches;
+try{const state=localStorage.getItem('mobility.filters');if(state)startClosed=state==='closed'}catch{}
 toggleFilters(startClosed);
 const initialStation=stationIndex((new URLSearchParams(location.search).get('station')||'').toUpperCase());
 if(initialStation>=0)setStationLine(initialStation);

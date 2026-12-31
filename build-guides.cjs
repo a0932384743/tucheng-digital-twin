@@ -58,5 +58,5 @@ page('stations.html','捷運車站索引','依路線瀏覽雙北捷運站點、�
  const code=s=>s[4].split('/').find(c=>c.match(/^[A-Z]+/)[0]===k);
  return `<h2 id="${k}">${v}</h2><section>${stops.filter(code).sort((a,b)=>code(a).localeCompare(code(b))).map(s=>card(s)).join('')}</section>`;
 }).join(''));
-fs.writeFileSync('sitemap.xml','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages].map(p=>'<url><loc>'+base+p+'</loc></url>').join('\n')+'</urlset>');
+fs.writeFileSync('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages].map(p=>'<url><loc>'+base+p+'</loc></url>').join('\n')+'</urlset>');
 console.log(pages.size);
