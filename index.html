@@ -1,7 +1,11 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
+<link rel="manifest" href="metro.webmanifest"><meta name="theme-color" content="#0b253e">
+<link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
+<meta property="og:image" content="https://a0932384743.github.io/tucheng-digital-twin/metro-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><script defer src="metro-ui.js"></script>
+<meta property="og:title" content="雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
 <meta name="description" content="選擇雙北捷運站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
 <link rel="canonical" href="https://a0932384743.github.io/tucheng-digital-twin/">
 <script type="text/javascript">
@@ -183,7 +187,25 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 #stationTools button,#savedStops button{font-size:13px;padding:7px}
 #savedStops:empty{display:none}
 #saveStation[aria-pressed=true],#savedStops button{color:#ffda88}
+#pad[hidden],#pinned[hidden],#installMetro[hidden]{display:none!important}
+#padToggle{position:fixed;z-index:8;right:max(14px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));min-height:44px;color:#b9ffec;background:#09253e}
+#pad{bottom:calc(64px + env(safe-area-inset-bottom))}
+#pinned{position:fixed;z-index:10;bottom:calc(14px + env(safe-area-inset-bottom));right:170px;width:min(330px,calc(100vw - 180px));box-sizing:border-box;max-height:32dvh;overflow:auto;white-space:pre-line;background:#091e34fa;color:white;padding:14px;border:1px solid #58cab6;border-radius:14px;font-size:14px;line-height:1.6}
+#unpin{float:right;position:sticky;top:0;width:44px;height:44px}
+#depthNote,#signalAlert{bottom:280px}
+@media(max-width:700px){
+#filters{width:min(320px,calc(100vw - 16px));box-sizing:border-box;max-height:43dvh}
+#filters input,#filters select{font-size:16px}
+#filters button,#stationTools a{min-height:44px;box-sizing:border-box}
+#fold{left:min(278px,calc(100vw - 58px))}
+#pad{grid-template-columns:repeat(3,44px);right:12px}#pad button{height:44px}
+#pinned{right:10px;width:calc(100vw - 20px);bottom:calc(66px + env(safe-area-inset-bottom))}
+#padToggle[aria-expanded=true]~#pinned{right:172px;width:calc(100vw - 182px)}
+}
+@media(max-height:530px){#pad{grid-template-columns:repeat(3,36px)}#pad button{height:36px}#filters{max-width:calc(100vw - 168px)}#fold{left:min(278px,calc(100vw - 220px))}}
 </style>
+<button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
+<div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
 <nav id="pad" aria-label="地圖操作">
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
 <button data-pan="-1,0" aria-label="向左移動">←</button><button id="recenter" title="回到選取站" aria-label="回到選取站">⌂</button><button data-pan="1,0" aria-label="向右移動">→</button>
@@ -202,7 +224,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
 <select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
 <nav id="stationTools" aria-label="車站工具">
-<a href="stations.html">全站索引</a><a id="guide" href="station-bl03.html">土城指南</a>
+<button id="installMetro" hidden>安裝</button><a href="stations.html">全站索引</a><a id="guide" href="station-bl03.html">土城指南</a>
 <button id="saveStation" aria-pressed="false">☆ 收藏</button><button id="shareStation">分享</button>
 </nav><div id="savedStops"></div><small id="stationMsg" role="status"></small>
 <button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
@@ -772,7 +794,10 @@ function label(title,point,priority,info,kind='build'){
     tip.style.top=Math.max(4,Math.min(innerHeight-tip.offsetHeight-6,e.clientY+14))+'px';
   };
   el.onpointerleave=clearInfo;
-  el.onclick=()=>showItem(item);
+  el.onclick=()=>{
+ if(item.priority!==2)pinDetail(item,item.info||title);
+ showItem(item);
+};
   return item;
 }
 for(const k of Object.keys(enabled))$(k).onclick=()=>{
@@ -1091,6 +1116,16 @@ controls.addEventListener('change',()=>{
 });
 addEventListener('resize',arrange);
 let activeHouse;
+let pinnedObject=null;
+function pinDetail(key,text){
+ const box=$('pinned');
+ box.hidden=!box.hidden&&pinnedObject===key;
+ pinnedObject=box.hidden?null:key;
+ $('pinText').textContent=text;
+ box.scrollTop=0;
+ $('tip').hidden=true;
+}
+$('unpin').onclick=()=>{$('pinned').hidden=true;pinnedObject=null};
 function clearInfo(){
   if(activeHouse){scene.remove(activeHouse);activeHouse.material=buildings}
   activeHouse=null;
@@ -1102,7 +1137,7 @@ function inspect(e){
   ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
   const hit=ray.intersectObjects((towerModel?[towerModel,...houses]:houses).filter(h=>h.geometry.boundingBox.distanceToPoint(controls.target)<camera.position.distanceTo(controls.target)*1.6),false)[0];
   if(!hit)return;
-  if(e.type==='click')trackMap('building_click');
+  if(e.type==='click'){trackMap('building_click');pinDetail(hit.object,hit.object.userData.info);return}
   if(hit.object!==towerModel){
     activeHouse=hit.object;activeHouse.material=accent;scene.add(activeHouse);
   }
@@ -1933,6 +1968,7 @@ function selectStation(i){
   visit(i);
 }
 function visit(i){
+  $('unpin').click();
   selectedStop=i;
   stationTools(i);
   picked=null;
