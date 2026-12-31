@@ -212,6 +212,10 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 @media(max-width:600px){#filterHead{padding:9px 0}#filterHead h1{font-size:18px}#filters{max-width:calc(100vw - 16px)}}
 @media(prefers-reduced-motion:no-preference){#filters:not([hidden]),#fold[aria-expanded=false]{animation:filterReveal .2s ease-out}}
 @keyframes filterReveal{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+#pad #gps{grid-column:1}
+#pad #followGps{grid-column:2/4;font:600 13px system-ui}
+#gpsState{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));z-index:11;min-height:44px;max-width:calc(100vw - 130px);color:#b9ffef;border-radius:24px;background:#0b3743;border-color:#51cdb7;box-shadow:0 4px 15px #05182350}
+@media(max-width:700px){#gpsState{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));right:135px;font-size:12px;max-width:calc(100vw - 145px)}}
 </style>
 <button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
 <div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
@@ -219,7 +223,8 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
 <button data-pan="-1,0" aria-label="向左移動">←</button><button id="recenter" title="回到選取站" aria-label="回到選取站">⌂</button><button data-pan="1,0" aria-label="向右移動">→</button>
 <button id="minus" aria-label="縮小">−</button><button data-pan="0,-1" aria-label="向下移動">↓</button><button id="plus" aria-label="放大">＋</button>
-<button id="gps">◎ 定位</button></nav>
+<button id="gps">◎ 定位</button><button id="followGps" aria-pressed="false">跟隨 GPS</button></nav>
+<button id="gpsState" hidden aria-live="polite"></button>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
 <section id="splash"><div>雙北 · 城市觀測<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
 <button id="previewNote" hidden style="position:fixed;top:12px;right:14px;z-index:3;font-size:12px;color:#bde9f5;background:#0a2035ea;border-radius:18px"></button>
@@ -1982,6 +1987,7 @@ function selectStation(i){
   visit(i);
 }
 function visit(i){
+  if(following)clearFix();
   $('unpin').click();
   selectedStop=i;
   stationTools(i);
@@ -2155,7 +2161,37 @@ function centerFix(){
   travel(zone,point.x,point.z,Math.max(105,Math.min(820,radius*3)));
   locateOverlay();arrange();
 }
+let watchId=null,following=false;
+function gpsStatus(text){
+  $('gpsState').hidden=false;
+  $('gpsState').textContent=text+(following?' · 停止':' · ✕');
+}
+function endFollow(){
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+  watchId=null;following=false;
+  $('followGps').textContent='跟隨 GPS';
+  $('followGps').setAttribute('aria-pressed','false');
+  $('gpsState').hidden=true;
+}
+function followPoint(first){
+  const {point,radius}=locationFix;
+  if(underground)setDepth(false);
+  const target=new T.Vector3(point.x,0,point.z);
+  const delta=target.clone().sub(controls.target);
+  if(!first&&delta.length()<Math.min(6,Math.max(1.5,radius*.15)))return;
+  cancelTravel();
+  if(first||delta.length()>800){
+    fly(point.x,point.z,Math.max(130,Math.min(500,radius*3)));
+  }else if(reduceMotion.matches){
+    controls.target.copy(target);camera.position.add(delta);controls.update();
+  }else{
+    movement={from:camera.position.clone(),start:controls.target.clone(),target,
+      end:camera.position.clone().add(delta),t:performance.now(),duration:480};
+  }
+  locateOverlay();arrange();
+}
 function clearFix(){
+  endFollow();
   geoRequest++;
   locationFix=null;
   accuracyDisk.visible=false;
@@ -2165,34 +2201,57 @@ function clearFix(){
   $('locate').disabled=false;
   $('locate').textContent='◎ 我的位置';
 }
-function requestFix(){
+function requestFix(watch=false){
   clearFix();
   const request=geoRequest;
   if(!window.isSecureContext){$('geoText').textContent='定位需要 HTTPS 或 localhost。';return}
   if(!navigator.geolocation){$('geoText').textContent='此瀏覽器不支援定位。';return}
+  if(watch){
+    following=true;
+    $('followGps').textContent='停止跟隨';
+    $('followGps').setAttribute('aria-pressed','true');
+    gpsStatus('GPS 定位中');
+  }
   $('locate').disabled=true;
   $('geoClear').hidden=false;
   $('geoText').textContent='正在定位，請允許瀏覽器取得位置。';
   function fail(e){
     if(geoRequest!==request)return;
+    if(watch&&(e.code===2||e.code===3)){
+      gpsStatus('等待 GPS');
+      $('geoDot').hidden=true;accuracyDisk.visible=false;locationFix=null;
+      $('geoHome').hidden=true;
+      $('geoText').textContent='暫時無法取得位置，等待定位訊號。';
+      return;
+    }
     clearFix();
     $('geoText').textContent=({1:'未授權定位。請在網站設定允許位置後重試。',2:'無法取得位置，請檢查裝置定位服務。',3:'定位逾時，請再試一次。'})[e.code]||'定位失敗，請稍後重試。';
+    if(watch)gpsStatus(e.code===1?'未允許定位':'定位失敗');
   }
+  let lastTime=0;
   function success({coords,timestamp}){
     if(request!==geoRequest)return;
+    if(watch&&timestamp&&timestamp<=lastTime)return;
+    lastTime=timestamp||0;
     const {latitude:lat,longitude:lon,accuracy:radius}=coords;
     if(![lat,lon,radius].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||radius<0)return fail({code:2});
-    const zone=zoneAt(lat,lon);
+    let zone=zoneAt(lat,lon);
+    if(watch&&zone<0)zone=gridCell(lat,lon);
     $('locate').disabled=false;
     $('locate').textContent='◎ 重新定位';
     $('geoReadout').textContent='我的位置　'+coordText(lat,lon);
     const time=new Date(timestamp||Date.now()).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
     const summary='定位精度約 '+Math.ceil(radius)+' 公尺 · '+time+'\n';
     if(zone<0){
+      if(watch){
+        locationFix=null;accuracyDisk.visible=false;$('geoDot').hidden=$('geoHome').hidden=true;
+        gpsStatus('超出範圍');
+      }
       $('geoText').textContent=summary+'位置超出雙北捷運站區圖資範圍，保留原視角。';
       return;
     }
     const point=project([lon,lat]).setY(1.5);
+    const first=!locationFix;
     locationFix={point,radius,zone};
     const {name,meters}=nearestStop(lat,lon);
     $('geoText').textContent=summary+'沿線最近為'+name+'站 · 直線約 '+meters+' 公尺';
@@ -2200,14 +2259,24 @@ function requestFix(){
     accuracyDisk.scale.setScalar(radius);
     accuracyDisk.visible=true;
     $('geoHome').hidden=false;
-    centerFix();
+    if(watch){
+      gpsStatus('GPS ±'+Math.ceil(radius)+'m');
+      followPoint(first);
+    }else centerFix();
   }
-  try{navigator.geolocation.getCurrentPosition(success,fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})}
+  try{
+    const options={enableHighAccuracy:true,timeout:15000,maximumAge:0};
+    if(watch)watchId=navigator.geolocation.watchPosition(success,fail,options);
+    else navigator.geolocation.getCurrentPosition(success,fail,options);
+  }
   catch(e){fail(e)}
 }
 $('locate').onclick=()=>{trackMap('location_click');requestFix()};
 $('geoClear').onclick=clearFix;
-$('geoHome').onclick=centerFix;
+$('geoHome').onclick=()=>following?followPoint(true):centerFix();
+$('followGps').onclick=()=>following?clearFix():requestFix(true);
+$('gpsState').onclick=clearFix;
+window.addEventListener('pagehide',()=>{if(following)clearFix()});
 controls.addEventListener('change',locateOverlay);
 addEventListener('resize',locateOverlay);
 locateOverlay();
