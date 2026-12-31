@@ -10,7 +10,7 @@ const file=s=>'station-'+key(s).toLowerCase()+'.html';
 const name=s=>s[0].endsWith('站')?s[0]:s[0]+'站';
 const lines=s=>s[4].split('/').map(c=>routes[c.match(/^[A-Z]+/)[0]]+' '+c).join(' · ');
 const distance=(a,b)=>Math.round(Math.hypot((a[1]-b[1])*100950,(a[2]-b[2])*111200));
-const pages=new Set(['']);
+const pages=new Set(['','about.html','privacy.html','contact.html']);
 const ga=html.slice(html.indexOf('<script type="text/javascript">'),html.indexOf('</script>',html.indexOf('<script type="text/javascript">'))+9);
 function page(path,title,desc,body){
  assert(!pages.has(path));pages.add(path);

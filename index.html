@@ -5,7 +5,8 @@
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
 <meta property="og:image" content="https://a0932384743.github.io/tucheng-digital-twin/metro-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><script defer src="metro-ui.js"></script>
-<meta property="og:title" content="雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
+<meta property="og:title" content="雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><meta name="google-site-verification" content="MsA72kn8uuumIPNmo5w0SQREF6_VJtkVeEAJtpkdsqs">
+<title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
 <meta name="description" content="選擇雙北捷運站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
 <link rel="canonical" href="https://a0932384743.github.io/tucheng-digital-twin/">
 <script type="text/javascript">
@@ -216,6 +217,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 #pad #followGps{grid-column:2/4;font:600 13px system-ui}
 #gpsState{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));z-index:11;min-height:44px;max-width:calc(100vw - 130px);color:#b9ffef;border-radius:24px;background:#0b3743;border-color:#51cdb7;box-shadow:0 4px 15px #05182350}
 @media(max-width:700px){#gpsState{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));right:135px;font-size:12px;max-width:calc(100vw - 145px)}}
+.siteLinks{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;border-top:1px solid #31475b;margin-top:14px;font-size:13px}.siteLinks a{padding:12px 0}
 </style>
 <button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
 <div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
@@ -264,7 +266,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <div id="lotList"></div></details>
 <div class="stats"><div>觀測站點<b id="total">—</b></div><div>可借單車<b id="rent">—</b></div><div>可還車位<b id="park">—</b></div></div><details open><summary id="count">YouBike 站況讀取中</summary>
 <input id="search" placeholder="搜尋站名" aria-label="搜尋站名">
-<p id="details">選擇站點查看來源時間</p><div id="list"></div></details></aside>
+<p id="details">選擇站點查看來源時間</p><div id="list"></div></details><nav class="siteLinks" aria-label="網站資訊"><a href="about.html">關於本站</a><a href="privacy.html">隱私權政策</a><a href="contact.html">聯絡我們</a></nav></aside>
 <footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　模糊建物為載入示意 · 門窗、路寬、植栽、車流與樓高含推估<br>
 <a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>

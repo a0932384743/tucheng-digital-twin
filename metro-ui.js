@@ -17,3 +17,8 @@ if(padToggle){
  openPad(!matchMedia('(max-width:700px)').matches);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){openPad(false);document.querySelector('#pinned').hidden=true}});
 }
+
+const siteFooter=document.querySelector('footer');
+if(siteFooter&&!document.querySelector('.siteLinks')){
+  siteFooter.insertAdjacentHTML('afterend','<nav class="siteLinks" aria-label="網站資訊"><a href="about.html">關於本站</a><a href="privacy.html">隱私權政策</a><a href="contact.html">聯絡我們</a></nav>');
+}
