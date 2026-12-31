@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>雙北捷運站區 • 移動觀測</title>
+<title>雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
+<meta name="description" content="選擇雙北捷運站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
+<link rel="canonical" href="https://a0932384743.github.io/tucheng-digital-twin/">
 <script type="text/javascript">
 window.dataLayer=window.dataLayer||[];
 function gtag(){window.dataLayer.push(arguments)}
@@ -176,6 +178,11 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 @media(forced-colors:active){::-webkit-scrollbar-thumb{background:ButtonText}}
 #viewCount{display:flex;align-items:center;gap:8px;font-size:12px;margin:6px 0;flex-wrap:wrap}
 #viewCount small{font-size:11px;color:#b4cad7}
+#stationTools,#savedStops{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;margin-top:6px}
+#stationTools a{color:#95dcff;padding:6px 2px}
+#stationTools button,#savedStops button{font-size:13px;padding:7px}
+#savedStops:empty{display:none}
+#saveStation[aria-pressed=true],#savedStops button{color:#ffda88}
 </style>
 <nav id="pad" aria-label="地圖操作">
 <button id="above" class="mode" aria-pressed="true">地上</button><button data-pan="0,1" aria-label="向上移動">↑</button><button id="below" class="mode" aria-pressed="false">地下</button>
@@ -194,6 +201,10 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 <div style="margin:10px 0;font-size:13px"><label><input type="checkbox" id="camToggle" style="width:auto" checked> 路口攝影機</label> <small id="camCount"></small><br><label><input type="checkbox" id="roadFlow" style="width:auto" checked> 模擬路況</label>　<span style="color:#ffab36">━ 緩慢</span>　<span style="color:#ff5962">━ 壅塞</span><br><small>順暢路段維持原色 · 非即時交通資訊</small></div>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
 <select id="lines"  aria-label="捷運路線"></select><input id="findStation" type="search" placeholder="全線搜尋站名、代碼" aria-label="搜尋捷運站" style="margin-top:6px">
+<nav id="stationTools" aria-label="車站工具">
+<a href="stations.html">全站索引</a><a id="guide" href="station-bl03.html">土城指南</a>
+<button id="saveStation" aria-pressed="false">☆ 收藏</button><button id="shareStation">分享</button>
+</nav><div id="savedStops"></div><small id="stationMsg" role="status"></small>
 <button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <label style="font-size:12px"><input type="checkbox" id="analyticsAllowed" style="width:auto"> 允許 GA4 統計瀏覽與地圖操作</label>
@@ -1873,12 +1884,57 @@ async function travel(z,x,y,d){
     landmarkView();
   }else if(stops[z][4]==='R03'&&d===405&&flatOnly){const c=project(towerCenter);fly(c.x,c.z,385)}else fly(x,y,d);
 }
+const stationKey=i=>codesOf(i)[0];
+const stationIndex=key=>stops.findIndex((_,i)=>codesOf(i).includes(key));
+const favorites=new Set();
+try{
+  const saved=JSON.parse(localStorage.getItem('metroFavorites'));
+  if(Array.isArray(saved))for(const key of saved)if(stationIndex(key)>=0)favorites.add(key);
+}catch{}
+function stationTools(i){
+  const key=stationKey(i),saved=favorites.has(key);
+  $('guide').href='station-'+key.toLowerCase()+'.html';
+  $('guide').textContent=stops[i][0]+'指南';
+  $('saveStation').textContent=saved?'★ 已收藏':'☆ 收藏';
+  $('saveStation').setAttribute('aria-pressed',String(saved));
+  $('stationMsg').textContent='';
+  $('savedStops').replaceChildren();
+  for(const code of favorites){
+    const j=stationIndex(code),b=document.createElement('button');
+    b.textContent='★ '+stops[j][0];
+    b.onclick=()=>{setStationLine(j);selectStation(j)};
+    $('savedStops').append(b);
+  }
+}
+function setStationLine(i){
+  $('lines').value=stationKey(i).match(/^[A-Z]+/)[0];
+  $('findStation').value='';
+  stationFilter();
+}
+$('saveStation').onclick=()=>{
+  const key=stationKey(selectedStop);
+  if(favorites.has(key))favorites.delete(key);else favorites.add(key);
+  stationTools(selectedStop);
+  try{localStorage.setItem('metroFavorites',JSON.stringify([...favorites]))}
+  catch{$('stationMsg').textContent='此瀏覽器僅能暫存收藏'}
+  trackMap(favorites.has(key)?'station_save':'station_remove',{station_code:key});
+};
+$('shareStation').onclick=async()=>{
+  const key=stationKey(selectedStop);
+  const url=location.origin+location.pathname+'?station='+key;
+  try{
+    if(navigator.share)await navigator.share({title:stops[selectedStop][0]+'｜雙北捷運生活圈',url});
+    else{await navigator.clipboard.writeText(url);$('stationMsg').textContent='已複製車站連結'}
+    trackMap('station_share',{station_code:key});
+  }catch(e){if(e.name!=='AbortError')prompt('複製車站連結',url)}
+};
 function selectStation(i){
   trackMap('station_select',{station_name:stops[i][0],station_code:stops[i][4]});
   visit(i);
 }
 function visit(i){
   selectedStop=i;
+  stationTools(i);
   picked=null;
   $('locationInfo').textContent='';
   for(const [j,b] of Array.from($('route').children).entries())b.setAttribute('aria-pressed',String(i===j));
@@ -2488,5 +2544,7 @@ $('streetNames').onchange=arrange;
 let startClosed=false;
 try{startClosed=localStorage.getItem('mobility.filters')==='closed'}catch{}
 toggleFilters(startClosed);
-visit(2);
+const initialStation=stationIndex((new URLSearchParams(location.search).get('station')||'').toUpperCase());
+if(initialStation>=0)setStationLine(initialStation);
+visit(initialStation>=0?initialStation:2);
 </script></html>

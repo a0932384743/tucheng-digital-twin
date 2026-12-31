@@ -1,0 +1,51 @@
+const assert=require('node:assert/strict'),html=require('node:fs').readFileSync('index.html','utf8');
+const code=html.split('<script type="module">')[1].split('</script>')[0];
+const section=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
+const window={};Function('window',html.split('<script>')[1].split('</script>')[0])(window);
+const {stops,zones,zoneAt,routes,lonlat}=Function('window',section('const stops=[','const codesOf=')+section('function zoneAt(','function nearestStop')+section('function lonlat(','const ntBase')+'return {stops,zones,zoneAt,routes,lonlat}')(window);
+const fs=require('node:fs');
+const base='https://a0932384743.github.io/tucheng-digital-twin/';
+const key=s=>s[4].split('/')[0];
+const file=s=>'station-'+key(s).toLowerCase()+'.html';
+const name=s=>s[0].endsWith('站')?s[0]:s[0]+'站';
+const lines=s=>s[4].split('/').map(c=>routes[c.match(/^[A-Z]+/)[0]]+' '+c).join(' · ');
+const distance=(a,b)=>Math.round(Math.hypot((a[1]-b[1])*100950,(a[2]-b[2])*111200));
+const pages=new Set(['']);
+const ga=html.slice(html.indexOf('<script type="text/javascript">'),html.indexOf('</script>')+9);
+function page(path,title,desc,body){
+ assert(!pages.has(path));pages.add(path);
+ fs.writeFileSync(path,`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}｜雙北捷運生活圈</title><meta name="description" content="${desc}">
+<link rel="canonical" href="${base+path}"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${base+path}">
+${ga}
+<style>
+body{margin:auto;max-width:800px;padding:24px 5%;background:#091b2c;color:#edf6fc;font:16px/1.7 system-ui}
+a{color:#8ee8d2;text-decoration:none}a:hover{text-decoration:underline}
+nav,footer{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between}
+header{margin:32px 0;padding:6% 5%;background:linear-gradient(120deg,#123a50,#124444);border-radius:22px}
+h1{margin:.25em 0;line-height:1.3}small,footer{color:#b6cfdd;font-size:14px}
+.cta{display:inline-block;background:#90efd5;color:#092836;padding:10px 16px;border-radius:12px;font-weight:bold}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:10px}
+section a{padding:14px;background:#102b41;border-radius:12px}small{display:block}
+footer{margin-top:32px;border-top:1px solid #325266;padding-top:18px}
+</style><nav><a href="./">◉ 雙北捷運生活圈</a><a href="stations.html">車站索引</a></nav>
+<main>${body}</main><footer>站點依地圖收錄範圍，含規劃或建設中站點，營運資訊請查各運輸業者。<label><input type="checkbox" id="analyticsAllowed">允許 GA4 統計瀏覽</label></footer></html>`);
+}
+const card=(s,d='')=>`<a href="${file(s)}">${name(s)} ${d}<small>${lines(s)}</small></a>`;
+for(const s of stops){
+ const nearby=stops.filter(t=>t!==s).sort((a,b)=>distance(a,s)-distance(b,s)).slice(0,5);
+ const desc=`${lines(s)}。查看${name(s)}周邊停車場、YouBike 和路口影像，探索鄰近的${nearby.slice(0,3).map(name).join('、')}。`;
+ page(file(s),name(s)+'周邊交通與停車指南',desc,`<header><small>${lines(s)}</small><h1>${name(s)}</h1><p>${desc}</p>
+ <a class="cta" href="./?station=${key(s)}">開啟${name(s)} 3D 地圖 ↗</a></header>
+ <h2>附近車站</h2><p>依站點中心直線距離排列，未計入河道、道路與出入口位置。</p>
+ <section>${nearby.map(t=>card(t,' · 約 '+distance(s,t)+' m')).join('')}</section>
+ <h2>出發前查詢</h2><p>開啟地圖後，展開「停車場」查看車位，或在 YouBike 清單確認可借車輛和可還空位。資料依各站周邊供應情形顯示。</p>
+ <p>點選路口攝影機查看現場影像。道路顏色是模擬結果，請勿當作即時路況。</p>
+ <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${s[2]},${s[1]}">使用 Google 地圖導航至${name(s)}中心 ↗</a>`);
+}
+page('stations.html','捷運車站索引','依路線瀏覽雙北捷運站點、周邊車站與交通資訊。',`<header><small>METRO / ${stops.length} 個站點</small><h1>依路線找車站</h1><nav>${Object.entries(routes).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')}</nav></header>`+Object.entries(routes).map(([k,v])=>{
+ const code=s=>s[4].split('/').find(c=>c.match(/^[A-Z]+/)[0]===k);
+ return `<h2 id="${k}">${v}</h2><section>${stops.filter(code).sort((a,b)=>code(a).localeCompare(code(b))).map(s=>card(s)).join('')}</section>`;
+}).join(''));
+fs.writeFileSync('sitemap.xml','<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages].map(p=>'<url><loc>'+base+p+'</loc></url>').join('\n')+'</urlset>');
+console.log(pages.size);
