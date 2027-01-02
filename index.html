@@ -1769,7 +1769,7 @@ const workerURL=URL.createObjectURL(new Blob([
 function fetchMap(index){
   const box=zones[index].box,point=zonePoint(index);
   const code=stops[index]?.[4]||'';
-  const localMap=/^LB\d{2}$/.test(code)?new URL(code+'.gz',document.baseURI).href:null;
+  const localMap=(stops[index]?.[5]||/^LB\d{2}$/.test(code))?new URL(code+'.gz',document.baseURI).href:null;
   const args={index,box,localMap,point:[point.x,point.z],base:'https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/map-data/'};
   return new Promise((resolve,reject)=>{
     const w=new Worker(workerURL);
