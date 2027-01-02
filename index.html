@@ -294,6 +294,8 @@ body:has(#gpsState:not([hidden])) #view101{top:calc(max(12px,env(safe-area-inset
 <small>資料來源：<a href="https://data.taipei/dataset/detail?id=50a5c4ec-9515-4c30-b83f-30b66e37053d" target="_blank" rel="noopener">臺北市交通管制工程處</a>（政府資料開放授權條款第 1 版）、新北市交通局、高速公路局、公路局。</small></details><br><label><input type="checkbox" id="roadFlow" style="width:auto" checked> 模擬路況</label>　<span style="color:#ffab36">━ 緩慢</span>　<span style="color:#ff5962">━ 壅塞</span><br><small>順暢路段維持原色 · 非即時交通資訊</small></div>
 <label style="display:block;margin:6px 0"><input type="checkbox" id="streetNames" checked style="width:auto"> 道路名稱</label>
 <small>點選地圖上的道路名稱，可比對 Google Maps 路況。</small>
+<label style="display:block;margin:6px 0"><input type="checkbox" id="waterToggle" checked style="width:auto"> 海岸與河川</label>
+<small id="waterStatus" role="status">水面範圍示意</small>
 <section id="roadComparison" hidden aria-label="道路路況比對" style="margin:8px 0">
   <strong id="roadComparisonName"></strong><br>
   <small id="roadComparisonStatus"></small><br>
@@ -332,7 +334,7 @@ body:has(#gpsState:not([hidden])) #view101{top:calc(max(12px,env(safe-area-inset
  <a id="overviewLink" target="_blank" rel="noopener">在 OpenStreetMap 開啟 ↗</a>
 </dialog>
 <footer>移入或點選建築看詳情 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放　模糊建物為載入示意 · 門窗、路寬、植栽、車流與樓高含推估<br>
-<a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> ·
+<a href="https://data.ntpc.gov.tw/datasets/186661DC-E9FE-473C-9D9C-6ACC86ED6A70">社區清冊</a> · <a href="https://data.ntpc.gov.tw/datasets/d7b568ab-3819-40c8-a6e7-a6b199443101">門牌</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://github.com/a0932384743/tucheng-digital-twin/blob/main/water-data.md">水域圖資來源</a> ·
 <a href="https://data.gov.tw/dataset/146969">新北市交通局 YouBike 2.0</a> · <a href="https://data.ntpc.gov.tw/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68">停車場</a> · <a href="https://data.ntpc.gov.tw/datasets/E09B35A5-A738-48CC-B0F5-570B67AD9C78">空位</a></footer>
 <script>
 // Station centers in WGS84. Source: https://gist.github.com/henry40408/04ee9d6c9e82a02d94e8d1a9682c9f9f and station articles on zh.wikipedia.org (CC BY-SA 4.0).
@@ -407,6 +409,11 @@ function canvasRenderer(){
     render(){
       camera.updateMatrixWorld();
       ctx.fillStyle='#152d42';ctx.fillRect(0,0,innerWidth,innerHeight);
+      if(waterControl.checked)for(const tile of visibleWater.values()){
+        tile.forEach((polygons,kind)=>{
+          for(const [outer,...holes] of polygons)path(outer,waterColors[kind],null,0,holes);
+        });
+      }
       for(const [z,rows] of flatRows){
         if(zonePoint(z).distanceTo(controls.target)>Math.max(2200,2*camera.position.distanceTo(controls.target)))continue;
         for(const feature of rows)path(...feature)
@@ -469,6 +476,94 @@ terrain.rotation.x=-Math.PI/2;
 terrain.position.y=-.08;
 scene.add(terrain);
 const surface=color=>new T.MeshBasicMaterial({color,side:T.DoubleSide});
+const waterControl=$('waterToggle'),waterLayer=new T.Group();
+const waterColors=['#155578','#2584a3'];
+const waterMaterials=waterColors.map(color=>new T.MeshBasicMaterial({
+  color,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+}));
+const visibleWater=new Map(),waterMeshes=new Map();
+const waterStep=.06,waterScale=1000000;
+const waterTiles={},waterPacks=new Map();
+let waterView='';
+scene.add(waterLayer);
+
+function waterGrid(x,z){
+  return [Math.floor((121.4443+x/100950)/waterStep),Math.floor((24.9731-z/111200)/waterStep)];
+}
+function waterCell(x,z){
+  return waterTiles[waterGrid(x,z).join(',')];
+}
+function waterSquare(x,y,step){
+  const w=x*step,s=y*step,e=(x+1)*step,n=(y+1)*step;
+  return [[w,s],[e,s],[e,n],[w,n]].map(p=>{const v=project(p);return [v.x,v.z]});
+}
+function syncWater(){
+  waterLayer.visible=waterControl.checked;
+  if(!waterControl.checked)return;
+  const {x,z}=controls.target;
+  const distance=camera.position.distanceTo(controls.target);
+  const radius=Math.min(50000,distance*Math.max(2,1.5*camera.aspect)+900);
+  const [left,top]=waterGrid(x-radius,z-radius),[right,bottom]=waterGrid(x+radius,z+radius);
+  const view=[left,top,right,bottom].join(',');
+  if(view===waterView)return;
+  waterView=view;
+  const needed=new Set(),packs=new Set();
+  for(let gx=left;gx<=right;gx++)for(let gy=bottom;gy<=top;gy++){
+    if(gx<1966||gx>2035||gy<362||gy>441)continue;
+    packs.add(gx<2000||gy>=425?'islands':gy>=409?'north':gy>=391?'central':'south');
+    const key=gx+','+gy,record=waterTiles[key];
+    if(!record)continue;
+    needed.add(key);
+    if(visibleWater.has(key))continue;
+    const tile=record.map(polygons=>polygons===1?[[waterSquare(gx,gy,waterStep)]]:
+      polygons.map(polygon=>polygon.map(ring=>ring.map(([lon,lat])=>{
+        const p=project([lon/waterScale,lat/waterScale]);return [p.x,p.z];
+      }))));
+    visibleWater.set(key,tile);
+    if(flatOnly)continue;
+    const group=new T.Group();
+    tile.forEach((polygons,kind)=>{
+      if(!polygons.length)return;
+      const outline=ring=>ring.map(([x,z])=>new T.Vector2(x,-z));
+      const shapes=polygons.map(([outer,...holes])=>{
+        const shape=new T.Shape(outline(outer));
+        shape.holes=holes.map(r=>new T.Path(outline(r)));
+        return shape;
+      });
+      const mesh=new T.Mesh(new T.ShapeGeometry(shapes),waterMaterials[kind]);
+      mesh.rotation.x=-Math.PI/2;
+      mesh.position.y=kind===0?-.03:.04;
+      group.add(mesh);
+    });
+    waterLayer.add(group);waterMeshes.set(key,group);
+  }
+  for(const key of visibleWater.keys()){
+    if(needed.has(key))continue;
+    visibleWater.delete(key);
+    const mesh=waterMeshes.get(key);
+    if(mesh){waterLayer.remove(mesh);mesh.children.forEach(child=>child.geometry.dispose());waterMeshes.delete(key)}
+  }
+  for(const pack of packs)loadWater(pack);
+  const states=[...packs].map(pack=>waterPacks.get(pack));
+  $('waterStatus').textContent=states.includes('loading')?'載入水域圖資…':states.includes('failed')?
+    '部分水域圖資未載入 · 可重新開啟圖層再試':'藍色為水面範圍示意 · 窄河道寬度含推估';
+}
+async function loadWater(pack){
+  if(waterPacks.has(pack))return;
+  waterPacks.set(pack,'loading');
+  try{
+    const response=await fetch('water-'+pack+'.json.gz',{signal:AbortSignal.timeout(25000)});
+    if(!response.ok||!response.body)throw Error('Unavailable water dataset');
+    const tiles=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    Object.assign(waterTiles,tiles);
+    waterPacks.set(pack,'ready');
+  }catch{
+    waterPacks.set(pack,'failed');
+  }
+  waterView='';
+  syncWater();
+  previewChanged();
+}
 const asphalt=surface(0x38516a),curb=surface(0x628298),mark=surface(0xecd595);
 const roofInk=new T.LineBasicMaterial({color:0x89b8cc,transparent:true,opacity:.68});
 const parkInk=new T.LineBasicMaterial({color:0x91ecaf});
@@ -2035,6 +2130,10 @@ function gridLoad(){
   if(underground||movement||retry||document.hidden)return;
   const {x,z}=controls.target,lat=24.9731-z/111200,lon=121.4443+x/100950;
   if(zoneAt(lat,lon)>=0){showGridStatus(-1);return}
+  const [x0,y0]=waterGrid(x,z);
+  if(waterCell(x,z)?.[0]===1&&[-1,0,1].every(dx=>[-1,0,1].every(dy=>waterTiles[(x0+dx)+','+(y0+dy)]?.[0]===1))){
+    showGridStatus(-1);return;
+  }
   const i=gridCell(lat,lon);
   showGridStatus(i);
   if(i<0||loaded.has(i)||pending.has(i)||performance.now()<cooldown.get(i))return;
@@ -2053,19 +2152,26 @@ function renderPreview(now){
   const m=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements;
   const {x:cx,z:cz}=controls.target;
   // Clip ground polygons at the camera plane before perspective division.
-  function region(i){
-    const [l,t,r,b]=previewBounds(i);
-    const p=[[l,t],[r,t],[r,b],[l,b]].map(([x,z])=>[m[0]*x+m[8]*z+m[12],m[1]*x+m[9]*z+m[13],m[3]*x+m[11]*z+m[15]]);
-    const path=new Path2D();
-    for(let j=0;j<4;j++){
-      const a=p[j],d=p[(j+1)%4];
-      if(a[2]>=1)path.lineTo(w*.5*(1+a[0]/a[2]),h*.5*(1-a[1]/a[2]));
+  function clippedRing(path,ring){
+    const p=ring.map(([x,z])=>[m[0]*x+m[8]*z+m[12],m[1]*x+m[9]*z+m[13],m[3]*x+m[11]*z+m[15]]);
+    let first=true;
+    function add(x,y){
+      if(first){path.moveTo(x,y);first=false}else path.lineTo(x,y);
+    }
+    for(let j=0;j<p.length;j++){
+      const a=p[j],d=p[(j+1)%p.length];
+      if(a[2]>=1)add(w*.5*(1+a[0]/a[2]),h*.5*(1-a[1]/a[2]));
       if((a[2]>=1)!==(d[2]>=1)){
         const k=(1-a[2])/(d[2]-a[2]);
-        path.lineTo(w*.5*(1+a[0]+k*(d[0]-a[0])),h*.5*(1-a[1]-k*(d[1]-a[1])));
+        add(w*.5*(1+a[0]+k*(d[0]-a[0])),h*.5*(1-a[1]-k*(d[1]-a[1])));
       }
     }
-    path.closePath();return path;
+    if(!first)path.closePath();
+  }
+  function region(i){
+    const [l,t,r,b]=previewBounds(i),path=new Path2D();
+    clippedRing(path,[[l,t],[r,t],[r,b],[l,b]]);
+    return path;
   }
   const masks=[];
   for(const i of loaded){
@@ -2114,6 +2220,14 @@ function renderPreview(now){
   }
   vc.save();vc.globalCompositeOperation='destination-out';
   for(const {path,u} of masks){vc.globalAlpha=u;vc.fill(path)}
+  vc.globalAlpha=1;
+  if(waterControl.checked)for(const tile of visibleWater.values()){
+    for(const polygons of tile)for(const polygon of polygons){
+      const path=new Path2D();
+      for(const ring of polygon)clippedRing(path,ring);
+      vc.fill(path,'evenodd');
+    }
+  }
   vc.restore();
   if(reveals.size)renderer.invalidate?.();
 }
@@ -2918,6 +3032,14 @@ $('streetNames').onchange=arrange;
 let startClosed=matchMedia('(max-width:700px)').matches;
 try{const state=localStorage.getItem('mobility.filters');if(state)startClosed=state==='closed'}catch{}
 toggleFilters(startClosed);
+waterControl.onchange=()=>{
+  if(waterControl.checked)for(const [key,state] of waterPacks)if(state==='failed')waterPacks.delete(key);
+  waterView='';
+  syncWater();
+  previewChanged();
+};
+controls.addEventListener('change',syncWater);
+addEventListener('resize',syncWater);
 const initialStation=stationIndex((new URLSearchParams(location.search).get('station')||'').toUpperCase());
 if(initialStation>=0)setStationLine(initialStation);
 visit(initialStation>=0?initialStation:2);
