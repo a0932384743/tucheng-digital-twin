@@ -5,9 +5,9 @@
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
 <meta property="og:image" content="https://a0932384743.github.io/tucheng-digital-twin/metro-card.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><script defer src="metro-ui.js"></script>
-<meta property="og:title" content="城跡｜雙北捷運生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><meta name="google-site-verification" content="MsA72kn8uuumIPNmo5w0SQREF6_VJtkVeEAJtpkdsqs">
-<link rel="icon" href="metro192.png"><meta name="apple-mobile-web-app-title" content="城跡"><title>城跡｜雙北捷運生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
-<meta name="description" content="選擇雙北捷運站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
+<meta property="og:title" content="城跡｜北台灣車站生活圈"><meta property="og:description" content="查詢捷運站周邊的汽車空位、YouBike 和路口影像"><meta name="google-site-verification" content="MsA72kn8uuumIPNmo5w0SQREF6_VJtkVeEAJtpkdsqs">
+<link rel="icon" href="metro192.png"><meta name="apple-mobile-web-app-title" content="城跡"><title>城跡｜北台灣車站生活圈｜3D 地圖、停車場、YouBike 與路口影像</title>
+<meta name="description" content="選擇雙北、桃園及基隆車站，探索 3D 街區、附近停車場、YouBike 可借還數量及路口攝影機。支援車站收藏與分享。">
 <link rel="canonical" href="https://a0932384743.github.io/tucheng-digital-twin/">
 <script type="text/javascript">
 window.dataLayer=window.dataLayer||[];
@@ -265,14 +265,14 @@ body:has(#gpsState:not([hidden])) #view101{top:calc(max(12px,env(safe-area-inset
 <button id="gps">◎ 定位</button><button id="followGps" aria-pressed="false">跟隨 GPS</button></nav>
 <button id="gpsState" hidden aria-live="polite"></button>
 <div id="depthNote" hidden>地下示意 · 車站與停車場<br>範圍、深度與連線為示意</div>
-<section id="splash"><div>城跡 · 雙北捷運生活圈<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
+<section id="splash"><div>城跡 · 北台灣車站生活圈<small id="prepare">準備街區圖資</small></div></section><div id="geoDot" hidden role="img" aria-label="我的定位點"></div><div id="signalMap"></div><div id="signalAlert" hidden>號誌動畫示意 · 不可作為行車依據</div><div id="names"></div><div id="tip" hidden></div>
 <button id="previewNote" hidden style="position:fixed;top:12px;right:14px;z-index:3;font-size:12px;color:#bde9f5;background:#0a2035ea;border-radius:18px"></button>
 
 <section id="camBox" role="dialog" aria-labelledby="camTitle" hidden>
 <header><b id="camTitle"></b><button id="camClose" aria-label="關閉路況影像">✕</button></header>
 <div id="camMedia"></div><div><small id="camStatus" role="status"></small><button id="camRetry">重試</button><a id="camSource" target="_blank" rel="noopener noreferrer">原始影像 ↗</a></div></section>
 <aside id="filters"><header id="filterHead">
-<img width="38" height="38" alt="" src="metro192.png"><div><small>城跡　 CITYTRACE</small><h1>雙北捷運生活圈</h1></div>
+<img width="38" height="38" alt="" src="metro192.png"><div><small>城跡　 CITYTRACE</small><h1>北台灣車站生活圈</h1></div>
 <button id="fold" aria-expanded="true" aria-controls="filters" title="收合篩選" aria-label="收合篩選">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <g class="collapseIcon"><rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M9 4v16m7-11-3 3 3 3"/></g>
@@ -414,7 +414,7 @@ try{renderer=new T.WebGLRenderer({antialias:true})}catch{
   $('greenbar').style.display='none';
   $('day').style.display='none';
   $('footprints').closest('div').hidden=true;
-  document.querySelector('h1').textContent='雙北捷運生活圈 · 2D';
+  document.querySelector('h1').textContent='北台灣車站生活圈 · 2D';
 }
 
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -449,7 +449,7 @@ sun.position.set(4,6,2);
 scene.add(sun);
 const project=([lon,lat])=>new T.Vector3((lon-121.4443)*100950,1,(24.9731-lat)*111200);
 const buildings=new T.MeshStandardMaterial({color:0x395979});
-const terrain=new T.Mesh(new T.PlaneGeometry(80000,80000),new T.MeshBasicMaterial({color:0x0d2031}));
+const terrain=new T.Mesh(new T.PlaneGeometry(100000,100000),new T.MeshBasicMaterial({color:0x0d2031}));
 terrain.rotation.x=-Math.PI/2;
 terrain.position.y=-.08;
 scene.add(terrain);
@@ -1844,7 +1844,38 @@ const stops=[
  ['板橋',121.46251,25.014579],['新埔',121.468174,25.024236],
  ['江子翠',121.472311,25.02965],['龍山寺',121.499579,25.035449],
  ['西門',121.508652,25.041746],['台北車站',121.517896,25.046374],["善導寺",121.523133,25.044746],["忠孝新生",121.533107,25.042023],["忠孝復興",121.5448626,25.0417843],["忠孝敦化",121.5516538,25.0413218],["國父紀念館",121.5579885,25.0410987],["市政府",121.5651802,25.0409916],["永春",121.576419,25.041007],["後山埤",121.582961,25.045248],["昆陽",121.593268,25.050461],["南港",121.6060423,25.0518136],["南港展覽館",121.6175001,25.055288]
-].concat(window.metroNetwork.rows,window.sanying).map(([name,x,y,code],i)=>[name,x,y,i,window.metroNetwork.codes[name]||code]);
+// Additional station centers: Taoyuan Metro and TRA station references.
+].concat(window.metroNetwork.rows,window.sanying,[
+ ['體育大學',121.38528,25.04111,'A07','桃園'],
+ ['長庚醫院',121.37075,25.06050,'A08','桃園'],
+ ['山鼻',121.28500,25.08056,'A10','桃園'],
+ ['坑口',121.26639,25.08639,'A11','桃園'],
+ ['機場第一航廈',121.23806,25.08028,'A12','桃園'],
+ ['機場第二航廈',121.23139,25.07667,'A13','桃園'],
+ ['機場旅館',121.22086,25.06930,'A14A','桃園'],
+ ['大園',121.20750,25.05861,'A15','桃園'],
+ ['橫山',121.21806,25.03472,'A16','桃園'],
+ ['領航',121.22556,25.02222,'A17','桃園'],
+ ['高鐵桃園',121.21444,25.01500,'A18','桃園'],
+ ['桃園體育園區',121.20316,25.00148,'A19','桃園'],
+ ['興南',121.21194,24.98361,'A20','桃園'],
+ ['環北',121.22104,24.96706,'A21','桃園'],
+ ['老街溪',121.22028,24.95944,'A22','桃園'],
+ ['桃園',121.31028,24.98556,'TY01','桃園'],
+ ['內壢',121.25770,24.97262,'TY02','桃園'],
+ ['中壢',121.22556,24.95361,'TY03','桃園'],
+ ['埔心',121.18222,24.92194,'TY04','桃園'],
+ ['楊梅',121.14694,24.91083,'TY05','桃園'],
+ ['富岡',121.08240,24.93437,'TY06','桃園'],
+ ['新富',121.06722,24.93111,'TY07','桃園'],
+ ['基隆',121.73944,25.13250,'KL01','基隆'],
+ ['三坑',121.74000,25.12194,'KL02','基隆'],
+ ['八堵',121.72906,25.10834,'KL03','基隆'],
+ ['七堵',121.71415,25.09294,'KL04','基隆'],
+ ['百福',121.69500,25.07306,'KL05','基隆'],
+ ['暖暖',121.74063,25.10233,'KL06','基隆'],
+ ['海科館',121.80417,25.13472,'KL07','基隆']
+]).map(([name,x,y,code,region],i)=>[name,x,y,i,region?code:window.metroNetwork.codes[name]||code,region]);
 const zones=[
  '24.951,121.408,24.965,121.429','24.961,121.426,24.973,121.446',
  '24.965,121.435,24.981,121.458','24.979,121.435,24.993,121.458',
@@ -1853,14 +1884,14 @@ const zones=[
  '25.026,121.462,25.038,121.487','25.028,121.485,25.041,121.506',
  '25.037,121.501,25.048,121.515','25.040,121.512,25.053,121.527',"25.038246,121.515133,25.051246,121.531133","25.035523,121.525107,25.048523,121.541107","25.035284,121.536863,25.048284,121.552863","25.034822,121.543654,25.047822,121.559654","25.034599,121.549988,25.047599,121.565988","25.034492,121.557180,25.047492,121.573180","25.034507,121.568419,25.047507,121.584419","25.038748,121.574961,25.051748,121.590961","25.043961,121.585268,25.056961,121.601268","25.045314,121.598042,25.058314,121.614042","25.048788,121.609500,25.061788,121.625500"
 ].concat(stops.slice(23).map(([,x,y])=>[y-.0073,x-.008,y+.0073,x+.008].map(v=>v.toFixed(6)).join(','))).map((box,i)=>({name:stops[i][0],box}));
-const routes={BL:'板南線',LB:'三鶯線',R:'淡水信義線',G:'松山新店線',O:'中和新蘆線',BR:'文湖線',Y:'環狀線',A:'機場捷運雙北段',V:'淡海輕軌',K:'安坑輕軌'};
+const routes={BL:'板南線',LB:'三鶯線',R:'淡水信義線',G:'松山新店線',O:'中和新蘆線',BR:'文湖線',Y:'環狀線',A:'桃園機場捷運',V:'淡海輕軌',K:'安坑輕軌',TY:'臺鐵・桃園',KL:'臺鐵・基隆'};
 const codesOf=i=>stops[i][4].split('/');
 for(const [prefix,name] of Object.entries(routes))$('lines').add(new Option(name,prefix));
 function stationFilter(){
  const q=norm($('findStation').value).replace(/臺/g,'台').toLowerCase(),prefix=$('lines').value;
  for(const [i,b] of Array.from($('route').children).entries()){
-   const code=codesOf(i).find(c=>c.replace(/[^A-Z]/g,'')===prefix);
-   b.hidden=q?!norm(stops[i][0]+'站 '+stops[i][4]).replace(/臺/g,'台').includes(q):!code;
+   const code=codesOf(i).find(c=>c.match(/^[A-Z]+/)[0]===prefix);
+   b.hidden=q?!norm(stops[i][0]+'站 '+stops[i][4]+' '+(stops[i][5]||'')).replace(/臺/g,'台').includes(q):!code;
    if(prefix==='LB'&&!q)b.querySelector('small').textContent=code||stops[i][4];
    else b.querySelector('small').textContent=stops[i][4];
    b.style.order=parseInt((code||'0').replace(/^\D+/,''))*2+Number(/A$/.test(code||''));
@@ -1873,7 +1904,7 @@ const markers=[];
 for(const [i,[name,lon,lat]] of stops.entries()){
   const pt=project([lon,lat]),code=stops[i][4];
   const display=name.endsWith('站')?name:name+'站';
-  const station=label(code+'  '+display,pt.clone().setY(0),2,'捷運'+display+' · '+code);
+  const station=label(code+'  '+display,pt.clone().setY(0),2,display+' · '+code);
   station.stopIndex=i;
   if(i<23){
     station.el.textContent='↓ '+station.title;
@@ -1904,7 +1935,7 @@ document.body.append(picture);
 // Use fixed public grid cells between station catchments. Never submit GPS coordinates.
 const extraCells=new Map(),boundsCache=new Map(),reveals=new Map();
 function gridCell(lat,lon){
-  if(lat<24.67||lat>25.32||lon<121.27||lon>122.03)return -1;
+  if(lat<24.67||lat>25.32||lon<121.05||lon>122.03)return -1;
   const y=Math.floor(lat/.006),x=Math.floor(lon/.0066),key=x+','+y;
   if(extraCells.has(key))return extraCells.get(key);
   const box=[y*.006,x*.0066,(y+1)*.006,(x+1)*.0066].map(n=>n.toFixed(6)).join(',');
@@ -2128,7 +2159,7 @@ $('shareStation').onclick=async()=>{
   const key=stationKey(selectedStop);
   const url=location.origin+location.pathname+'?station='+key;
   try{
-    if(navigator.share)await navigator.share({title:stops[selectedStop][0]+'｜雙北捷運生活圈',url});
+    if(navigator.share)await navigator.share({title:stops[selectedStop][0]+'｜北台灣車站生活圈',url});
     else{await navigator.clipboard.writeText(url);$('stationMsg').textContent='已複製車站連結'}
     trackMap('station_share',{station_code:key});
   }catch(e){if(e.name!=='AbortError')prompt('複製車站連結',url)}
@@ -2403,7 +2434,7 @@ function requestFix(watch=false){
         locationFix=null;accuracyDisk.visible=false;$('geoDot').hidden=$('geoHome').hidden=true;
         gpsStatus('超出範圍');
       }
-      $('geoText').textContent=summary+'位置超出雙北捷運站區圖資範圍，保留原視角。';
+      $('geoText').textContent=summary+'位置超出目前收錄的站區圖資範圍，保留原視角。';
       return;
     }
     const point=project([lon,lat]).setY(1.5);
@@ -2655,8 +2686,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)stationSer
 function stationServices(z){
   const version=++serviceVersion;
   clearTimeout(serviceTimer);
-  const station=stops[z][0];
-  $('coverage').textContent=station.replace(/站$/,'')+'站周圍 800 公尺 · 社區清冊限土城';
+  const [station,,,,,region]=stops[z];
+  $('coverage').textContent=(region?region+' · ':'')+station.replace(/站$/,'')+
+    (region?'站周圍 800 公尺 · 即時停車尚未接入':'站周圍 800 公尺 · 社區清冊限土城');
   if($('coverage').dataset.zone!==String(z)){
     $('coverage').dataset.zone=z;
     $('buildingStats').textContent=buildingStats.get(z)||'';
@@ -2665,7 +2697,7 @@ function stationServices(z){
   renderStations();reportLots();
   serviceTimer=setTimeout(async()=>{
     if(!document.hidden){
-      loadParking(z,version);
+      if(!region)loadParking(z,version);
       try{
         const rows=await stations(z);
         if(version!==serviceVersion)return;
@@ -2717,7 +2749,7 @@ async function useBackup(version){
 function reportLots(){
   const now=Date.now(),values=new Map();
   for(const [key,r] of vacancy)if(now-r.time<600000)values.set(key,r.n);
-  applyLots(values,'逾 10 分鐘不計 · '+parkingNotes.join(' ／ '));
+  applyLots(values,stops[activeZone][5]?'當地即時停車資料尚未接入':'逾 10 分鐘不計 · '+parkingNotes.join(' ／ '));
 }
 async function loadParking(z,version){
   useBackup(version);

@@ -12,10 +12,10 @@ const lines=s=>s[4].split('/').map(c=>routes[c.match(/^[A-Z]+/)[0]]+' '+c).join(
 const distance=(a,b)=>Math.round(Math.hypot((a[1]-b[1])*100950,(a[2]-b[2])*111200));
 const pages=new Set(['','about.html','privacy.html','contact.html']);
 const ga=html.slice(html.indexOf('<script type="text/javascript">'),html.indexOf('</script>',html.indexOf('<script type="text/javascript">'))+9);
-function page(path,title,desc,body){
+function page(path,title,desc,body,regional=false){
  assert(!pages.has(path));pages.add(path);
  fs.writeFileSync(path,`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}｜雙北捷運生活圈</title><meta name="description" content="${desc}">
+<title>${title}｜${regional?"北台灣車站生活圈":"雙北捷運生活圈"}</title><meta name="description" content="${desc}">
 <link rel="canonical" href="${base+path}"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${base+path}">
 <link rel="manifest" href="metro.webmanifest"><meta name="theme-color" content="#0b253e">
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
@@ -33,7 +33,7 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%
 section a{padding:14px;background:#102b41;border-radius:12px}small{display:block}
 footer{margin-top:32px;border-top:1px solid #325266;padding-top:18px}
 #availability{padding-bottom:16px;border-bottom:1px solid #395368}article{padding:16px;background:#102b41;border-radius:15px}strong{color:#91efd6;display:block}ul{padding:0;margin:0;max-height:238px;overflow:auto;list-style:none}li{padding:10px 0;border-bottom:1px solid #2c495e}button{color:#95f7dd;background:#123249;border:1px solid #487587;border-radius:9px;min-height:44px;padding:8px 14px;cursor:pointer}button:disabled{opacity:.65}nav a{padding:8px 0}#refresh{float:right}
-</style><nav><button hidden id="installMetro">安裝</button><a href="./">◉ 雙北捷運生活圈</a><a href="stations.html">車站索引</a></nav>
+</style><nav><button hidden id="installMetro">安裝</button><a href="./">◉ ${regional?"北台灣車站生活圈":"雙北捷運生活圈"}</a><a href="stations.html">車站索引</a></nav>
 <main>${body}</main><footer>站點依地圖收錄範圍，含規劃或建設中站點，營運資訊請查各運輸業者。<label><input type="checkbox" id="analyticsAllowed">允許 GA4 統計瀏覽</label></footer></html>`);
 }
 const card=(s,d='')=>`<a href="${file(s)}">${name(s)} ${d}<small>${lines(s)}</small></a>`;
@@ -42,21 +42,21 @@ for(const s of stops){
  const desc=`${lines(s)}。查看${name(s)}周邊停車場、YouBike 和路口影像，探索鄰近的${nearby.slice(0,3).map(name).join('、')}。`;
  page(file(s),name(s)+'周邊交通與停車指南',desc,`<header><small>${lines(s)}</small><h1>${name(s)}</h1><p>${desc}</p>
  <a class="cta" href="./?station=${key(s)}">開啟${name(s)} 3D 地圖 ↗</a></header>
- <div id="availability" data-lon="${s[1]}" data-lat="${s[2]}">
+ <div id="availability" data-lon="${s[1]}" data-lat="${s[2]}"${s[5]?' data-regional="true"':''}>
  <button id="refresh">重新整理</button><h2>800 公尺內站況</h2>
  <section><article id="car">停車場<strong>查詢中</strong><ul></ul></article><article id="bike">YouBike<strong>查詢中</strong><ul></ul></article></section>
- <small id="updated" role="status">正在查詢雙北交通資料…</small>
- <small>僅加總有回報的站點，每 90 秒查詢。時間為來源更新或取得時間，超過 10 分鐘不計。資料來自雙北市政府及 YouBike，請以現場為準。</small>
+ <small id="updated" role="status">${s[5]?'正在查詢 YouBike 資料…':'正在查詢雙北交通資料…'}</small>
+ <small>僅加總有回報的站點，每 90 秒查詢。時間為來源更新或取得時間，超過 10 分鐘不計。${s[5]?'YouBike 依服務區回報顯示，當地即時停車尚未接入。':'資料來自雙北市政府及 YouBike，請以現場為準。'}</small>
  </div><script defer src="guide-live.js"></script>
  <h2>附近車站</h2><p>依站點中心直線距離排列，未計入河道、道路與出入口位置。</p>
  <section>${nearby.map(t=>card(t,' · 約 '+distance(s,t)+' m')).join('')}</section>
  <h2>出發前查詢</h2><p>開啟地圖後，展開「停車場」查看車位，或在 YouBike 清單確認可借車輛和可還空位。資料依各站周邊供應情形顯示。</p>
  <p>點選路口攝影機查看現場影像。道路顏色是模擬結果，請勿當作即時路況。</p>
- <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${s[2]},${s[1]}">使用 Google 地圖導航至${name(s)}中心 ↗</a>`);
+ <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${s[2]},${s[1]}">使用 Google 地圖導航至${name(s)}中心 ↗</a>`,Boolean(s[5]));
 }
-page('stations.html','捷運車站索引','依路線瀏覽雙北捷運站點、周邊車站與交通資訊。',`<header><small>METRO / ${stops.length} 個站點</small><h1>依路線找車站</h1><nav>${Object.entries(routes).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')}</nav></header>`+Object.entries(routes).map(([k,v])=>{
+page('stations.html','車站索引','依路線瀏覽雙北、桃園與基隆車站及周邊交通資訊。',`<header><small>METRO / ${stops.length} 個站點</small><h1>依路線找車站</h1><nav>${Object.entries(routes).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')}</nav></header>`+Object.entries(routes).map(([k,v])=>{
  const code=s=>s[4].split('/').find(c=>c.match(/^[A-Z]+/)[0]===k);
  return `<h2 id="${k}">${v}</h2><section>${stops.filter(code).sort((a,b)=>code(a).localeCompare(code(b))).map(s=>card(s)).join('')}</section>`;
-}).join(''));
+}).join(''),true);
 fs.writeFileSync('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+[...pages].map(p=>'<url><loc>'+base+p+'</loc></url>').join('\n')+'</urlset>');
 console.log(pages.size);

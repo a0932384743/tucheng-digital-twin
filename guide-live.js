@@ -1,5 +1,6 @@
 const root=document.querySelector('#availability');
 const x0=+root.dataset.lon,y0=+root.dataset.lat;
+const regional=root.dataset.regional==='true';
 const distance=(x,y)=>Math.round(Math.hypot((x-x0)*100950,(y-y0)*111200));
 const num=v=>/^\d+$/.test(String(v??'').trim())?Number(v):null;
 const fresh=t=>Number.isFinite(t)&&Math.abs(Date.now()-t)<600000;
@@ -112,8 +113,9 @@ async function refresh(){
  const button=document.getElementById('refresh');
  button.disabled=true;button.textContent='更新中…';
  render('bike',[]);render('car',[]);
+ if(regional)document.querySelector('#car strong').textContent='當地即時停車資料尚未接入';
  const url='https://raw.githubusercontent.com/a0932384743/tucheng-digital-twin/parking-data/parking.json';
- const backup=read(url+'?v='+Math.floor(Date.now()/180000)).catch(()=>null)
+ const backup=regional?null:read(url+'?v='+Math.floor(Date.now()/180000)).catch(()=>null)
   .then(b=>fresh(timestamp(b?.readAt))?b:read(url)).catch(()=>null)
   .then(async b=>{
     if(fresh(timestamp(b?.readAt)))return b;
@@ -121,9 +123,9 @@ async function refresh(){
     return JSON.parse(atob(f.content));
   }).catch(()=>null);
  const car=[],bike=[];
- const jobs=[false,true].map(tp=>parking(tp,backup).then(rows=>{car.push(...rows);render('car',car)}));
- jobs.push(bikes(false).catch(()=>bikes(true)).then(async rows=>{
-   if(!rows.length)rows=await bikes(true);
+ const jobs=(regional?[]:[false,true]).map(tp=>parking(tp,backup).then(rows=>{car.push(...rows);render('car',car)}));
+ jobs.push(bikes(false).catch(error=>{if(regional)throw error;return bikes(true)}).then(async rows=>{
+   if(!rows.length&&!regional)rows=await bikes(true);
    bike.push(...rows);render('bike',bike);
  }));
  const results=await Promise.allSettled(jobs);
