@@ -118,6 +118,7 @@ aside,footer{z-index:3}
 aside{z-index:4}
 #locate{background:#165c9d;color:white}
 #geoBar{margin:8px 0;display:flex;gap:5px}
+#geoBar:not(:has(button:not([hidden]))){margin:0}
 #geoBar button{padding:6px 9px}
 #geoText,#geoReadout,#mapCenter{font-size:12px;line-height:1.6;white-space:pre-line;font-variant-numeric:tabular-nums}
 #geoReadout{color:#70f0cf;user-select:all}
@@ -213,7 +214,7 @@ button.camPin:hover,button.camPin:focus-visible{background:#008598;outline:3px s
 @media(max-width:600px){#filterHead{padding:9px 0}#filterHead h1{font-size:18px}#filters{max-width:calc(100vw - 16px)}}
 @media(prefers-reduced-motion:no-preference){#filters:not([hidden]),#fold[aria-expanded=false]{animation:filterReveal .2s ease-out}}
 @keyframes filterReveal{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
-#pad #gps{grid-column:1}
+#pad #gps{grid-column:1;font:600 13px system-ui}
 #pad #followGps{grid-column:2/4;font:600 13px system-ui}
 #gpsState{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));z-index:11;min-height:44px;max-width:calc(100vw - 130px);color:#b9ffef;border-radius:24px;background:#0b3743;border-color:#51cdb7;box-shadow:0 4px 15px #05182350}
 @media(max-width:700px){#gpsState{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));right:135px;font-size:12px;max-width:calc(100vw - 145px)}}
@@ -230,6 +231,8 @@ button.camPin.official:hover{background:#ce650e;outline-color:#ffce94}
 #filterHead img{border-radius:12px;box-shadow:0 0 0 1px #ffffff21}
 #geoBar{flex-wrap:wrap}
 #installMetro{color:#98f4dc;border-color:#408678}
+#view101{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:8;min-height:44px;padding-inline:14px;background:#09253e;border-color:#559eae}
+body:has(#gpsState:not([hidden])) #view101{top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
 @media(max-width:700px){
  #filters{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:min(380px,calc(100vw - 16px));max-height:51dvh;border-radius:19px;padding-inline:13px;scrollbar-gutter:auto}
  #filters #route{grid-template-columns:repeat(3,minmax(0,1fr));max-height:28dvh}
@@ -244,12 +247,15 @@ button.camPin.official:hover{background:#ce650e;outline-color:#ffce94}
  #filters label{line-height:2}
  footer{max-height:12dvh;bottom:calc(10px + env(safe-area-inset-bottom));font-size:11px}
  #padToggle[aria-expanded=true]~#pad{box-shadow:0 8px 22px #0016}
+ body:has(#filters:not([hidden])) #view101,
+ body:has(#gpsState:not([hidden])) #view101{top:auto;right:auto;left:max(10px,env(safe-area-inset-left));bottom:calc(12dvh + 20px + env(safe-area-inset-bottom))}
  #camBox{top:max(12px,env(safe-area-inset-top));max-height:90dvh}
  #camClose{min-width:44px;height:44px}
 }
 @media(max-height:530px){#filters{max-height:calc(100dvh - 32px);width:min(345px,calc(100vw - 180px))}footer{display:none}}
 @media(max-width:350px){#filterHead h1{font-size:16px}}
 </style></head><body>
+<button id="view101" type="button" hidden>台北 101 全景</button>
 <button id="padToggle" aria-controls="pad" aria-expanded="true">✕ 收合</button>
 <div id="pinned" hidden><button aria-label="關閉詳細資訊" id="unpin">✕</button><div id="pinText"></div></div>
 <nav id="pad" aria-label="地圖操作">
@@ -292,13 +298,13 @@ button.camPin.official:hover{background:#ce650e;outline-color:#ffce94}
 <button id="installMetro" hidden>安裝</button><a href="stations.html">全站索引</a><a id="guide" href="station-bl03.html">土城指南</a>
 <button id="saveStation" aria-pressed="false">☆ 收藏</button><button id="shareStation">分享</button>
 </nav><div id="savedStops"></div><small id="stationMsg" role="status"></small>
-<button id="view101" style="margin-top:8px">台北 101 全景</button><p id="source">載入圖資中，請確認網路與 WebGL</p>
+<p id="source">載入圖資中，請確認網路與 WebGL</p>
 <progress hidden max="100" id="loading" aria-label="圖資載入進度"></progress>
 <label style="font-size:12px"><input type="checkbox" id="analyticsAllowed" style="width:auto"> 允許 GA4 統計瀏覽與地圖操作</label>
 <details id="meters"><summary>效能監控</summary><div id="metrics">取得資料中</div></details>
 <select id="day" aria-label="日夜模式"><option value="auto">自動日夜</option><option value="day">固定日景</option><option value="night">固定夜景</option></select>
 <div style="font-size:12px;margin-top:9px"><label><input type="checkbox" id="footprints" style="width:auto" checked> 地下範圍示意</label>　<span style="color:#42ebd7">站體</span> · <span style="color:#ffbd54">停車</span> · <span style="color:#c7a3ff">建物</span></div><p id="sunTime"></p> <button hidden id="retryMap">重試圖資</button><div style="margin:8px 0"><label style="font-size:13px"><input id="shopToggle" style="width:auto" type="checkbox" checked> 店家招牌</label> <button id="shopView" disabled>招牌近景 ›</button><br><small id="shopCount">載入商家中…</small></div><nav id="route" aria-label="捷運站快速定位"></nav> <button id="near">車流近景</button> <button id="traffic">模擬車流 ON</button>
-<div id="geoBar"><button id="locate">◎ 我的位置</button><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
+<div id="geoBar"><button id="geoHome" hidden>回定位點</button><button id="geoClear" hidden>清除</button></div>
 <div id="mapCenter"></div><div id="geoReadout"></div><div id="geoText" role="status"></div>
 <div id="sigBar"><button id="signals" aria-pressed="true">號誌 ON</button><label><input id="simulate" type="checkbox">燈色模擬（非即時）</label></div><p id="sigCount">正在載入號誌位置</p>
 <div id="greenbar"><button id="green" aria-pressed="true">綠地 ON</button><select id="parks" aria-label="前往公園" disabled><option>載入綠地中</option></select></div>
@@ -1481,6 +1487,13 @@ $('shopView').onclick=()=>{
 // The OSM polygon includes both the mall and tower. Only extrude it to podium level.
 // The architectural height is 508 m. Intermediate widths and heights are illustrative.
 const towerCenter=[121.56481,25.033665];
+const towerPoint=project(towerCenter);
+function updateLandmarkControl(){
+  const {x,z}=controls.target;
+  const hidden=underground||Math.hypot(x-towerPoint.x,z-towerPoint.z)>800;
+  const button=$('view101');
+  if(button.hidden!==hidden)button.hidden=hidden;
+}
 const towerDescription='台北 101 · 信義路五段 7 號\n建築高度 508 公尺 · 地上 101 層 · 地下 5 層\n八段式塔身與裙樓為分層示意';
 let towerModel=null;
 function taipei101Row(tags,pts){
@@ -2066,7 +2079,7 @@ async function travel(z,x,y,d){
   stopUnused(z);
   activeZone=z;
   retry=()=>travel(z,x,y,d);
-  const previewJump=loaded.size>0&&!loaded.has(z)&&stops[z][4]!=='R03';
+  const previewJump=loaded.size>0&&!loaded.has(z);
   if(!loaded.size&&!pending.size)focusAt(x,y,d);
   else if(previewJump)fly(x,y,d);
   await loadZone(z);
@@ -2074,10 +2087,7 @@ async function travel(z,x,y,d){
   retry=null;
   if(!loaded.has(z)){focusAt(x,y,d);return}
   if(previewJump)return;
-  if(stops[z][4]==='R03'&&d===405&&!flatOnly&&!underground){
-    if(controls.target.distanceTo(project(towerCenter))>1300){dissolve();focusAt(x,y,620)}
-    landmarkView();
-  }else if(stops[z][4]==='R03'&&d===405&&flatOnly){const c=project(towerCenter);fly(c.x,c.z,385)}else fly(x,y,d);
+  fly(x,y,d);
 }
 const stationKey=i=>codesOf(i)[0];
 const stationIndex=key=>stops.findIndex((_,i)=>codesOf(i).includes(key));
@@ -2286,6 +2296,7 @@ accuracyDisk.renderOrder=200;
 scene.add(accuracyDisk);
 let locationFix=null,geoRequest=0;
 function locateOverlay(){
+  updateLandmarkControl();
   const {x,z}=controls.target;
   $('mapCenter').textContent='地圖中心　'+coordText(24.9731-z/111200,121.4443+x/100950);
   const dot=$('geoDot');
@@ -2343,8 +2354,8 @@ function clearFix(){
   $('geoHome').hidden=$('geoClear').hidden=$('geoDot').hidden=true;
   $('geoReadout').textContent='';
   $('geoText').textContent='';
-  $('locate').disabled=false;
-  $('locate').textContent='◎ 我的位置';
+  $('gps').disabled=false;
+  $('gps').setAttribute('aria-label','定位');
 }
 function requestFix(watch=false){
   clearFix();
@@ -2357,7 +2368,7 @@ function requestFix(watch=false){
     $('followGps').setAttribute('aria-pressed','true');
     gpsStatus('GPS 定位中');
   }
-  $('locate').disabled=true;
+  $('gps').disabled=true;
   $('geoClear').hidden=false;
   $('geoText').textContent='正在定位，請允許瀏覽器取得位置。';
   function fail(e){
@@ -2382,8 +2393,8 @@ function requestFix(watch=false){
     if(![lat,lon,radius].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lon)>180||radius<0)return fail({code:2});
     let zone=zoneAt(lat,lon);
     if(watch&&zone<0)zone=gridCell(lat,lon);
-    $('locate').disabled=false;
-    $('locate').textContent='◎ 重新定位';
+    $('gps').disabled=false;
+    $('gps').setAttribute('aria-label','重新定位');
     $('geoReadout').textContent='我的位置　'+coordText(lat,lon);
     const time=new Date(timestamp||Date.now()).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
     const summary='定位精度約 '+Math.ceil(radius)+' 公尺 · '+time+'\n';
@@ -2416,7 +2427,7 @@ function requestFix(watch=false){
   }
   catch(e){fail(e)}
 }
-$('locate').onclick=()=>{trackMap('location_click');requestFix()};
+$('gps').onclick=()=>{trackMap('location_click');requestFix()};
 $('geoClear').onclick=clearFix;
 $('geoHome').onclick=()=>following?followPoint(true):centerFix();
 $('followGps').onclick=()=>following?clearFix():requestFix(true);
@@ -2761,6 +2772,7 @@ function setDepth(value){
   $('roadComparison').hidden=true;
   dissolve();clearInfo();picked=null;underground=value;showGridStatus(-1);if(!value)gridLoad();previewChanged();updateSigns();
   document.body.classList.toggle('below',value);
+  updateLandmarkControl();
   $('depthNote').hidden=!value;
   $('footprints').disabled=value;
   $('above').setAttribute('aria-pressed',String(!value));
@@ -2771,7 +2783,6 @@ function setDepth(value){
 $('footprints').onchange=()=>{flatLayer.visible=$('footprints').checked;arrange()};
 $('above').onclick=()=>setDepth(false);
 $('below').onclick=()=>setDepth(true);
-$('gps').onclick=()=> $('locate').click();
 $('recenter').onclick=()=>visit(selectedStop);
 function navigate(scale,x=0,y=0){
   cancelTravel();
@@ -2786,11 +2797,13 @@ function navigate(scale,x=0,y=0){
 $('plus').onclick=()=>navigate(.75);
 $('minus').onclick=()=>navigate(4/3);
 for(const button of document.querySelectorAll('[data-pan]'))button.onclick=()=>navigate(1,...button.dataset.pan.split(',').map(Number));
+$('view101').textContent=flatOnly?'台北 101 近景':'台北 101 全景';
 $('view101').onclick=()=>{
-  setDepth(false);
-  $('lines').value='R';$('lines').onchange();
-  const i=stops.findIndex(s=>s[4]==='R03');
-  visit(i);
+  if($('view101').hidden)return;
+  if(following)clearFix();
+  cancelTravel();
+  if(flatOnly)fly(towerPoint.x,towerPoint.z,240);
+  else landmarkView();
   $('locationInfo').textContent=towerDescription;
 };
 function toggleFilters(folded){
