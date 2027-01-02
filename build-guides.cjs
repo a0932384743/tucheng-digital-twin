@@ -1,13 +1,14 @@
-const assert=require('node:assert/strict'),html=require('node:fs').readFileSync('index.html','utf8');
+const assert=require('node:assert/strict'),fs=require('node:fs'),html=fs.readFileSync('index.html','utf8');
 const code=html.split('<script type="module">')[1].split('</script>')[0];
 const section=(a,b)=>code.slice(code.indexOf(a),code.indexOf(b,code.indexOf(a)));
 const window={};Function('window',html.split('<script>')[1].split('</script>')[0])(window);
-const {stops,zones,zoneAt,routes,lonlat}=Function('window',section('const stops=[','const codesOf=')+section('function zoneAt(','function nearestStop')+section('function lonlat(','const ntBase')+'return {stops,zones,zoneAt,routes,lonlat}')(window);
-const fs=require('node:fs');
+Function('window',fs.readFileSync('taiwan-stations.js','utf8'))(window);
+const {stops,routes,countyOf}=Function('window',section('const stops=[','const codesOf=')+'return {stops,routes,countyOf}')(window);
 const base='https://a0932384743.github.io/tucheng-digital-twin/';
 const key=s=>s[4].split('/')[0];
-const file=s=>'station-'+key(s).toLowerCase()+'.html';
-const name=s=>s[0].endsWith('站')?s[0]:s[0]+'站';
+const nationwide=new Set(window.taiwanStations.map(s=>s[3].split('/')[0]));
+const file=s=>nationwide.has(key(s))?'station.html?station='+key(s):'station-'+key(s).toLowerCase()+'.html';
+const name=s=>key(s).startsWith('IS')||s[0].endsWith('站')?s[0]:s[0]+'站';
 const lines=s=>s[4].split('/').map(c=>routes[c.match(/^[A-Z]+/)[0]]+' '+c).join(' · ');
 const distance=(a,b)=>Math.round(Math.hypot((a[1]-b[1])*100950,(a[2]-b[2])*111200));
 const pages=new Set(['','about.html','privacy.html','contact.html']);
@@ -15,7 +16,7 @@ const ga=html.slice(html.indexOf('<script type="text/javascript">'),html.indexOf
 function page(path,title,desc,body,regional=false){
  assert(!pages.has(path));pages.add(path);
  fs.writeFileSync(path,`<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title}｜${regional?"北台灣車站生活圈":"雙北捷運生活圈"}</title><meta name="description" content="${desc}">
+<title>${title}｜${path==='stations.html'?"全台車站生活圈":regional?"北台灣車站生活圈":"雙北捷運生活圈"}</title><meta name="description" content="${desc}">
 <link rel="canonical" href="${base+path}"><meta property="og:title" content="${title}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${base+path}">
 <link rel="manifest" href="metro.webmanifest"><meta name="theme-color" content="#0b253e">
 <link rel="apple-touch-icon" href="metro192.png"><meta property="og:type" content="website">
@@ -33,12 +34,13 @@ section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%
 section a{padding:14px;background:#102b41;border-radius:12px}small{display:block}
 footer{margin-top:32px;border-top:1px solid #325266;padding-top:18px}
 #availability{padding-bottom:16px;border-bottom:1px solid #395368}article{padding:16px;background:#102b41;border-radius:15px}strong{color:#91efd6;display:block}ul{padding:0;margin:0;max-height:238px;overflow:auto;list-style:none}li{padding:10px 0;border-bottom:1px solid #2c495e}button{color:#95f7dd;background:#123249;border:1px solid #487587;border-radius:9px;min-height:44px;padding:8px 14px;cursor:pointer}button:disabled{opacity:.65}nav a{padding:8px 0}#refresh{float:right}
-</style><nav><button hidden id="installMetro">安裝</button><a href="./">◉ ${regional?"北台灣車站生活圈":"雙北捷運生活圈"}</a><a href="stations.html">車站索引</a></nav>
+</style><nav><button hidden id="installMetro">安裝</button><a href="./">◉ ${path==='stations.html'?"全台車站生活圈":regional?"北台灣車站生活圈":"雙北捷運生活圈"}</a><a href="stations.html">車站索引</a></nav>
 <main>${body}</main><footer>站點依地圖收錄範圍，含規劃或建設中站點，營運資訊請查各運輸業者。<label><input type="checkbox" id="analyticsAllowed">允許 GA4 統計瀏覽</label></footer></html>`);
 }
-const card=(s,d='')=>`<a href="${file(s)}">${name(s)} ${d}<small>${lines(s)}</small></a>`;
-for(const s of stops){
- const nearby=stops.filter(t=>t!==s).sort((a,b)=>distance(a,s)-distance(b,s)).slice(0,5);
+const card=(s,d='')=>`<a href="${file(s)}">${name(s)} ${d}<small>${countyOf(s)} · ${lines(s)}</small></a>`;
+const legacy=stops.filter(s=>!nationwide.has(key(s)));
+for(const s of legacy){
+ const nearby=legacy.filter(t=>t!==s).sort((a,b)=>distance(a,s)-distance(b,s)).slice(0,5);
  const desc=`${lines(s)}。查看${name(s)}周邊停車場、YouBike 和路口影像，探索鄰近的${nearby.slice(0,3).map(name).join('、')}。`;
  page(file(s),name(s)+'周邊交通與停車指南',desc,`<header><small>${lines(s)}</small><h1>${name(s)}</h1><p>${desc}</p>
  <a class="cta" href="./?station=${key(s)}">開啟${name(s)} 3D 地圖 ↗</a></header>
@@ -54,7 +56,7 @@ for(const s of stops){
  <p>點選路口攝影機查看現場影像。道路顏色是模擬結果，請勿當作即時路況。</p>
  <a href="https://www.google.com/maps/dir/?api=1&amp;destination=${s[2]},${s[1]}">使用 Google 地圖導航至${name(s)}中心 ↗</a>`,Boolean(s[5]));
 }
-page('stations.html','車站索引','依路線瀏覽雙北、桃園與基隆車站及周邊交通資訊。',`<header><small>METRO / ${stops.length} 個站點</small><h1>依路線找車站</h1><nav>${Object.entries(routes).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')}</nav></header>`+Object.entries(routes).map(([k,v])=>{
+page('stations.html','車站索引','依路線瀏覽全台各縣市的車站、離島交通節點與周邊交通資訊。',`<header><small>全台 ${new Set(stops.map(countyOf)).size} 縣市 · ${stops.length} 個站點</small><h1>依路線找車站</h1><nav>${Object.entries(routes).map(([k,v])=>'<a href="#'+k+'">'+v+'</a>').join('')}</nav></header>`+Object.entries(routes).map(([k,v])=>{
  const code=s=>s[4].split('/').find(c=>c.match(/^[A-Z]+/)[0]===k);
  return `<h2 id="${k}">${v}</h2><section>${stops.filter(code).sort((a,b)=>code(a).localeCompare(code(b))).map(s=>card(s)).join('')}</section>`;
 }).join(''),true);

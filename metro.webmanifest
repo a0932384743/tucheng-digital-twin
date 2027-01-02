@@ -1,5 +1,5 @@
 {
-  "name": "城跡｜雙北捷運生活圈",
+  "name": "城跡｜全台車站生活圈",
   "short_name": "城跡",
   "lang": "zh-Hant",
   "start_url": "./",
@@ -26,7 +26,7 @@
     }
   ],
   "id": "./",
-  "description": "雙北捷運周邊停車、YouBike 與即時影像",
+  "description": "探索全台車站生活圈與離島交通節點",
   "shortcuts": [
     {
       "name": "車站指南",
